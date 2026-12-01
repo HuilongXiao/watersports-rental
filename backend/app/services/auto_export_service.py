@@ -95,7 +95,7 @@ def _orders_csv(db: Session, start_utc: datetime, end_utc: datetime) -> str:
             "创建时间",
             "散客",
             "签到时间",
-            "归还时间",
+            "完成时间",
             "使用时间",
             "成人",
             "儿童",
@@ -147,8 +147,8 @@ def _orders_csv(db: Session, start_utc: datetime, end_utc: datetime) -> str:
             _time_str(order.created_at),
             "散客" if order.is_walk_in else "",
             _time_str(order.check_in_at),
-            _time_str(order.return_at),
-            _duration_str(order.check_in_at, order.return_at),
+            _time_str(order.complete_at),
+            _duration_str(order.check_in_at, order.complete_at),
             str(order.adult_count),
             str(order.child_count),
             f"{grand_total / 100:.2f}",
@@ -269,7 +269,7 @@ def get_auto_export_setting(db: Session):
     """Return the global (singleton) Setting row that stores the auto-export
     flags, creating it on first use. Auto-export covers all groups, so the
     flags live on a group-less singleton row instead of any group's settings."""
-    from app.models.settings import DEFAULT_AUTO_RETURN_MINUTES, SETTINGS_SINGLETON_ID, Setting
+    from app.models.settings import DEFAULT_AUTO_COMPLETE_MINUTES, SETTINGS_SINGLETON_ID, Setting
 
     setting = db.get(Setting, SETTINGS_SINGLETON_ID)
     if setting is None:
@@ -279,7 +279,7 @@ def get_auto_export_setting(db: Session):
         setting = Setting(
             id=SETTINGS_SINGLETON_ID,
             group_id=None,
-            auto_return_after_minutes=DEFAULT_AUTO_RETURN_MINUTES,
+            auto_complete_after_minutes=DEFAULT_AUTO_COMPLETE_MINUTES,
             updated_by_user_id=system.id if system else "",
         )
         db.add(setting)

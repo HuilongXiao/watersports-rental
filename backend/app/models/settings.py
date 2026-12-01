@@ -7,7 +7,7 @@ from app.core.time_utils import utc_now
 
 # Kept for backward compatibility with existing rows; new rows use UUID ids.
 SETTINGS_SINGLETON_ID = "singleton"
-DEFAULT_AUTO_RETURN_MINUTES = 120
+DEFAULT_AUTO_COMPLETE_MINUTES = 120
 
 
 class Setting(Base):
@@ -23,8 +23,8 @@ class Setting(Base):
     group_id: Mapped[str | None] = mapped_column(
         String(36), ForeignKey("groups.id"), nullable=True, index=True
     )
-    auto_return_after_minutes: Mapped[int] = mapped_column(
-        Integer, default=DEFAULT_AUTO_RETURN_MINUTES, nullable=False
+    auto_complete_after_minutes: Mapped[int] = mapped_column(
+        Integer, default=DEFAULT_AUTO_COMPLETE_MINUTES, nullable=False
     )
     auto_export_orders_enabled: Mapped[bool] = mapped_column(
         Boolean, default=False, nullable=False
@@ -39,8 +39,8 @@ class Setting(Base):
     boat_numbering_enabled: Mapped[bool] = mapped_column(
         Boolean, default=False, nullable=False
     )
-    # 自动归还总开关：关闭后签到不再写入自动归还时限，后台任务也不再自动完成
-    auto_return_enabled: Mapped[bool] = mapped_column(
+    # 自动完成总开关：关闭后签到不再写入自动完成时限，后台任务也不再自动完成
+    auto_complete_enabled: Mapped[bool] = mapped_column(
         Boolean, default=True, nullable=False
     )
     # 店铺坐标：用于顶部天气信息（每个 Group 独立）
@@ -55,6 +55,6 @@ class Setting(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "auto_return_after_minutes >= 1", name="ck_settings_auto_return_minutes_positive"
+            "auto_complete_after_minutes >= 1", name="ck_settings_auto_complete_minutes_positive"
         ),
     )

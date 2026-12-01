@@ -56,7 +56,7 @@ def test_walk_in_flag_returned_in_order_detail(logged_in_client):
     assert fetched["is_walk_in"] is True
 
 
-def test_system_auto_return_marked_as_system(logged_in_client):
+def test_system_auto_complete_marked_as_system(logged_in_client):
     client = logged_in_client
     spec = _spec(client, 1)
     customer_id = _customer(client)
@@ -78,14 +78,14 @@ def test_system_auto_return_marked_as_system(logged_in_client):
 
     db = SessionLocal()
     try:
-        returned = order_service.auto_return_overdue_orders(db)
+        returned = order_service.auto_complete_overdue_orders(db)
     finally:
         db.close()
     assert any(o.id == order_id for o in returned)
 
     detail = client.get(f"/api/orders/{order_id}").json()
     assert detail["status"] == "completed"
-    assert detail["return_at"] is not None
-    assert detail["auto_return_occurred"] is True
+    assert detail["complete_at"] is not None
+    assert detail["auto_complete_occurred"] is True
     # 自动归还由系统用户执行 → 前端据此显示“系统”
-    assert detail["return_by_system"] is True
+    assert detail["complete_by_system"] is True

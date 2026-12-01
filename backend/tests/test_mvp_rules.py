@@ -85,7 +85,7 @@ def test_future_order_check_in_and_return_rejected(logged_in_client):
     order_id = _create_order(client, spec["id"], adults=2, start_at=future).json()["id"]
 
     assert client.post(f"/api/orders/{order_id}/check-in").status_code == 409
-    assert client.post(f"/api/orders/{order_id}/return").status_code == 409
+    assert client.post(f"/api/orders/{order_id}/complete").status_code == 409
 
 
 def test_past_order_check_in_and_return_rejected(logged_in_client):
@@ -95,7 +95,7 @@ def test_past_order_check_in_and_return_rejected(logged_in_client):
     order_id = _create_order(client, spec["id"], adults=2, start_at=yesterday).json()["id"]
 
     assert client.post(f"/api/orders/{order_id}/check-in").status_code == 409
-    assert client.post(f"/api/orders/{order_id}/return").status_code == 409
+    assert client.post(f"/api/orders/{order_id}/complete").status_code == 409
 
 
 def test_check_in_before_start_time_rejected(logged_in_client):
@@ -127,12 +127,12 @@ def test_direct_return_without_checkin_completes_order(logged_in_client):
     before = _inventory_row(client, spec["id"])["occupied_quantity"]
     order_id = _create_order(client, spec["id"], adults=2).json()["id"]
 
-    response = client.post(f"/api/orders/{order_id}/return")
+    response = client.post(f"/api/orders/{order_id}/complete")
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["status"] == "completed"
     assert body["check_in_at"] is None
-    assert body["return_at"] is not None
+    assert body["complete_at"] is not None
     # Direct return must not change inventory.
     after = _inventory_row(client, spec["id"])["occupied_quantity"]
     assert after == before
@@ -143,7 +143,7 @@ def test_direct_return_requires_one_minute_after_start(logged_in_client):
     spec = _spec(client, 2)
     soon = _now_local().replace(microsecond=0) + timedelta(minutes=10)
     order_id = _create_order(client, spec["id"], adults=2, start_at=soon).json()["id"]
-    assert client.post(f"/api/orders/{order_id}/return").status_code == 409
+    assert client.post(f"/api/orders/{order_id}/complete").status_code == 409
 
 
 def test_return_after_checkin_must_be_later_than_checkin(logged_in_client):
@@ -152,7 +152,7 @@ def test_return_after_checkin_must_be_later_than_checkin(logged_in_client):
     order_id = _create_order(client, spec["id"], adults=2).json()["id"]
     assert client.post(f"/api/orders/{order_id}/check-in").status_code == 200
     # Server stamps check-in/return itself; the second call is strictly later.
-    assert client.post(f"/api/orders/{order_id}/return").status_code == 200
+    assert client.post(f"/api/orders/{order_id}/complete").status_code == 200
 
 
 # ---------- scenario E: in_progress is a formal order status ----------
@@ -165,11 +165,11 @@ def test_checkin_moves_order_to_in_progress(logged_in_client):
     checked_in = client.post(f"/api/orders/{order_id}/check-in").json()
     assert checked_in["status"] == "in_progress"
 
-    returned = client.post(f"/api/orders/{order_id}/return").json()
+    returned = client.post(f"/api/orders/{order_id}/complete").json()
     assert returned["status"] == "completed"
 
     # Cancel return: checked-in order goes back to in_progress, not active.
-    cancelled = client.post(f"/api/orders/{order_id}/cancel-return").json()
+    cancelled = client.post(f"/api/orders/{order_id}/cancel-complete").json()
     assert cancelled["status"] == "in_progress"
 
     # Cancel check-in: back to 预订 (active).
@@ -408,7 +408,7 @@ def test_illegal_transitions_rejected(logged_in_client):
     client.post(f"/api/orders/{first}/cancel")
     client.post(f"/api/orders/{second}/no-show")
     # cancelled/no_show cannot reach completed directly.
-    assert client.post(f"/api/orders/{first}/return").status_code == 409
+    assert client.post(f"/api/orders/{first}/complete").status_code == 409
 
 
 # ---------- payment "Other" adjustments (scenario G) ----------
@@ -455,7 +455,7 @@ def test_payment_adjustments_signs_notes_and_terminal_allowed(logged_in_client):
     assert len(refund.json()["adjustments"]) == 2
 
     # Adjustments are still allowed after the order is completed/cancelled.
-    client.post(f"/api/orders/{order_id}/return")
+    client.post(f"/api/orders/{order_id}/complete")
     late = client.post(
         f"/api/orders/{order_id}/payment/adjustments",
         json={"quantity": 1, "unit_amount": 100, "note": "结班更正"},
@@ -509,9 +509,9 @@ def test_inactive_spec_cannot_be_added_to_new_order(logged_in_client):
     assert response.status_code == 422
 
 
-def test_settings_auto_return_minutes_validation(logged_in_client):
+def test_settings_auto_complete_minutes_validation(logged_in_client):
     client = logged_in_client
-    assert client.put("/api/settings", json={"auto_return_after_minutes": 0}).status_code == 422
-    ok = client.put("/api/settings", json={"auto_return_after_minutes": 90})
+    assert client.put("/api/settings", json={"auto_complete_after_minutes": 0}).status_code == 422
+    ok = client.put("/api/settings", json={"auto_complete_after_minutes": 90})
     assert ok.status_code == 200
-    assert ok.json()["auto_return_after_minutes"] == 90
+    assert ok.json()["auto_complete_after_minutes"] == 90

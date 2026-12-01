@@ -237,25 +237,25 @@ def cancel_check_in(
     return order_dict(db, order)
 
 
-@router.post("/{order_id}/return")
-def return_order(
+@router.post("/{order_id}/complete")
+def complete_order(
     order_id: str,
     db: Session = Depends(get_db),
     user: User = Depends(require_permission("edit_order")),
     active_group_id: str | None = Depends(get_active_group_id),
 ):
-    order = order_service.return_order(db, user, order_id, active_group_id)
+    order = order_service.complete_order(db, user, order_id, active_group_id)
     return order_dict(db, order)
 
 
-@router.post("/{order_id}/cancel-return")
-def cancel_return(
+@router.post("/{order_id}/cancel-complete")
+def cancel_complete(
     order_id: str,
     db: Session = Depends(get_db),
     user: User = Depends(require_permission("edit_order")),
     active_group_id: str | None = Depends(get_active_group_id),
 ):
-    order = order_service.cancel_return(db, user, order_id, active_group_id)
+    order = order_service.cancel_complete(db, user, order_id, active_group_id)
     return order_dict(db, order)
 
 

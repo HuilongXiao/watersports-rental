@@ -1,10 +1,10 @@
-"""Background scheduler for automatic order returns and daily exports.
+"""Background scheduler for automatic order completion and daily exports.
 
 Started by the FastAPI lifespan as an asyncio task:
 
-- Every 60 seconds: auto-return checked-in orders past their deadline.
+- Every 60 seconds: auto-complete checked-in orders past their deadline.
 - Every 60 seconds: if inside the 23:59 Asia/Shanghai window, run the daily
-  forced return safety net.
+  forced completion safety net.
 - Every 60 seconds: if inside the 00:00 Asia/Shanghai window, run the daily
   superuser auto-export of orders/customers as CSV files.
 
@@ -20,8 +20,8 @@ from app.core.time_utils import (
     BUSINESS_TZ,
     DAILY_AUTO_EXPORT_END_SECOND,
     DAILY_AUTO_EXPORT_START_SECOND,
-    DAILY_FORCED_RETURN_END_SECOND,
-    DAILY_FORCED_RETURN_START_SECOND,
+    DAILY_FORCED_COMPLETE_END_SECOND,
+    DAILY_FORCED_COMPLETE_START_SECOND,
     to_shanghai,
     utc_now,
 )
@@ -37,11 +37,11 @@ def _is_scheduler_disabled() -> bool:
     return os.getenv("DISABLE_SCHEDULER", "").lower() == "true"
 
 
-def _in_daily_forced_return_window() -> bool:
+def _in_daily_forced_complete_window() -> bool:
     """True when the current Asia/Shanghai time is inside the 23:59:01-23:59:59 window."""
     now_sh = to_shanghai(utc_now())
     second_of_day = now_sh.hour * 3600 + now_sh.minute * 60 + now_sh.second
-    return DAILY_FORCED_RETURN_START_SECOND <= second_of_day <= DAILY_FORCED_RETURN_END_SECOND
+    return DAILY_FORCED_COMPLETE_START_SECOND <= second_of_day <= DAILY_FORCED_COMPLETE_END_SECOND
 
 
 def _in_daily_auto_export_window() -> bool:
@@ -51,22 +51,22 @@ def _in_daily_auto_export_window() -> bool:
     return DAILY_AUTO_EXPORT_START_SECOND <= second_of_day <= DAILY_AUTO_EXPORT_END_SECOND
 
 
-def _run_auto_return() -> None:
+def _run_auto_complete() -> None:
     db = SessionLocal()
     try:
-        returned = order_service.auto_return_overdue_orders(db)
-        if returned:
-            logger.info("auto-return processed %d order(s)", len(returned))
+        completed = order_service.auto_complete_overdue_orders(db)
+        if completed:
+            logger.info("auto-complete processed %d order(s)", len(completed))
     finally:
         db.close()
 
 
-def _run_daily_forced_return() -> None:
+def _run_daily_forced_complete() -> None:
     db = SessionLocal()
     try:
-        returned = order_service.daily_forced_return(db)
-        if returned:
-            logger.info("daily forced return processed %d order(s)", len(returned))
+        completed = order_service.daily_forced_complete(db)
+        if completed:
+            logger.info("daily forced complete processed %d order(s)", len(completed))
     finally:
         db.close()
 
@@ -96,9 +96,9 @@ async def _scheduler_loop() -> None:
     global _daily_auto_export_done
     while True:
         try:
-            await asyncio.to_thread(_run_auto_return)
-            if _in_daily_forced_return_window():
-                await asyncio.to_thread(_run_daily_forced_return)
+            await asyncio.to_thread(_run_auto_complete)
+            if _in_daily_forced_complete_window():
+                await asyncio.to_thread(_run_daily_forced_complete)
             if _in_daily_auto_export_window():
                 if not _daily_auto_export_done:
                     await asyncio.to_thread(_run_daily_auto_export)

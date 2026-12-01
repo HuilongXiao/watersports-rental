@@ -55,7 +55,7 @@ def test_catalog_customer_order_inventory_checkin_payment_return(logged_in_clien
     assert checked_in["check_in_at"] is not None
     assert checked_in["items"][0]["locked"] is True
     # Auto-return duration is snapshotted from settings at check-in time.
-    assert checked_in["auto_return_after_minutes"] == 120
+    assert checked_in["auto_complete_after_minutes"] == 120
 
     inventory_after = client.get("/api/inventory").json()
     item_after = next(
@@ -74,14 +74,14 @@ def test_catalog_customer_order_inventory_checkin_payment_return(logged_in_clien
     assert adjustment.status_code == 200, adjustment.text
     assert adjustment.json()["amount_fen"] == equipment["price"] + 50
 
-    returned = client.post(f"/api/orders/{order_id}/return")
+    returned = client.post(f"/api/orders/{order_id}/complete")
     assert returned.status_code == 200, returned.text
     # V1 has exactly four statuses; a return completes the order (not "returned").
     body = returned.json()
     assert body["status"] == "completed"
     # 人工归还：归还操作人不是系统；创建/最后改动带操作人姓名
-    assert body["return_by_system"] is False
-    assert body["return_by_user_name"]
+    assert body["complete_by_system"] is False
+    assert body["complete_by_user_name"]
     assert body["created_by_user_name"]
     assert body["updated_by_user_name"]
 

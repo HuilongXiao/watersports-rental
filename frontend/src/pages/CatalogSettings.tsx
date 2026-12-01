@@ -54,10 +54,11 @@ import type {
 } from '../types'
 import Users from './Users'
 import Groups from './Groups'
+import IpBlocks from './IpBlocks'
 
 // 系统版本与发布日期：随版本发布手动同步（与 CHANGELOG 的版本标题对应）
-const APP_VERSION = '1.2.6'
-const APP_RELEASE_DATE = '2026-11-27'
+const APP_VERSION = '1.2.7'
+const APP_RELEASE_DATE = '2026-12-01'
 
 interface SettingsTabDef {
   key: string
@@ -196,6 +197,7 @@ export default function CatalogSettings() {
       ? [{ key: 'users', label: '用户管理', children: <Users /> }]
       : []),
     ...(isSuperuser ? [{ key: 'groups', label: 'Group管理', children: <Groups /> }] : []),
+    ...(isSuperuser ? [{ key: 'ip-blocks', label: 'IP管理', children: <IpBlocks /> }] : []),
   ]
 
   // 顶层分为「店铺管理」和「系统设置」两个区域
@@ -1666,8 +1668,8 @@ function StoreTab({
       .get<AppSettings>('/api/settings')
       .then((data) => {
         setSettings(data)
-        setMinutes(data.auto_return_after_minutes)
-        setAutoReturnOn(data.auto_return_enabled)
+        setMinutes(data.auto_complete_after_minutes)
+        setAutoReturnOn(data.auto_complete_enabled)
         setBoatNumbering(data.boat_numbering_enabled)
         setLatitude(data.shop_latitude)
         setLongitude(data.shop_longitude)
@@ -1715,8 +1717,8 @@ function StoreTab({
     setSaving(true)
     try {
       const result = await api.put<AppSettings>('/api/settings', {
-        auto_return_after_minutes: minutes,
-        auto_return_enabled: autoReturnOn,
+        auto_complete_after_minutes: minutes,
+        auto_complete_enabled: autoReturnOn,
         fast_customer_mode: settings?.fast_customer_mode ?? false,
         boat_numbering_enabled: boatNumbering,
         shop_latitude: latitude,
@@ -1750,8 +1752,8 @@ function StoreTab({
 
   // 有改动但未保存：切换 tab / 返回时提示
   const dirty = Boolean(settings) && (
-    minutes !== settings!.auto_return_after_minutes ||
-    autoReturnOn !== settings!.auto_return_enabled ||
+    minutes !== settings!.auto_complete_after_minutes ||
+    autoReturnOn !== settings!.auto_complete_enabled ||
     boatNumbering !== settings!.boat_numbering_enabled ||
     latitude !== settings!.shop_latitude ||
     longitude !== settings!.shop_longitude ||
@@ -1783,9 +1785,9 @@ function StoreTab({
   return (
     <Card title="店铺设置" style={{ maxWidth: 760 }}>
       <div style={{ maxWidth: 680 }}>
-        {/* 自动归还：名称与开关同一行，第二行为时限 */}
+        {/* 自动完成：名称与开关同一行，第二行为时限 */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <strong>自动归还</strong>
+          <strong>自动完成</strong>
           <Switch
             checked={autoReturnOn}
             onChange={setAutoReturnOn}
@@ -1794,7 +1796,7 @@ function StoreTab({
           />
         </div>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
-          <span>自动归还时限</span>
+          <span>自动完成时限</span>
           <InputNumber
             min={1}
             max={9999}
@@ -1949,8 +1951,8 @@ function BasicTab({
     setSaving(true)
     try {
       const result = await api.put<AppSettings>('/api/settings', {
-        auto_return_after_minutes: settings?.auto_return_after_minutes ?? 120,
-        auto_return_enabled: settings?.auto_return_enabled ?? true,
+        auto_complete_after_minutes: settings?.auto_complete_after_minutes ?? 120,
+        auto_complete_enabled: settings?.auto_complete_enabled ?? true,
         fast_customer_mode: fastMode,
         boat_numbering_enabled: settings?.boat_numbering_enabled ?? false,
         shop_latitude: settings?.shop_latitude ?? null,

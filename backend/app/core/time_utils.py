@@ -16,8 +16,8 @@ BUSINESS_TZ = ZoneInfo("Asia/Shanghai")
 ORDER_DURATION_HOURS = 2
 
 # Daily Forced Return fixed window (second-of-day in Asia/Shanghai). Batch 2.
-DAILY_FORCED_RETURN_START_SECOND = 23 * 3600 + 59 * 60 + 1  # 23:59:01
-DAILY_FORCED_RETURN_END_SECOND = 23 * 3600 + 59 * 60 + 59   # 23:59:59
+DAILY_FORCED_COMPLETE_START_SECOND = 23 * 3600 + 59 * 60 + 1  # 23:59:01
+DAILY_FORCED_COMPLETE_END_SECOND = 23 * 3600 + 59 * 60 + 59   # 23:59:59
 
 # Daily Auto-Export window (second-of-day in Asia/Shanghai). Runs just after
 # midnight so the previous day's data is complete.

@@ -86,7 +86,12 @@ def record_failure(client_ip: str) -> BlockStatus | None:
         # 先判断永久锁定：10 分钟内累计 10 次。
         if len(timestamps) >= LONG_WINDOW_LIMIT:
             blocks = _load_blocks()
-            blocks[client_ip] = {"permanent": True, "blocked_at": now}
+            blocks[client_ip] = {
+                "permanent": True,
+                "blocked_at": now,
+                "last_attempt_at": now,
+                "attempts": len(timestamps),
+            }
             _save_blocks(blocks)
             _failures.pop(client_ip, None)
             return BlockStatus(permanent=True)
@@ -99,6 +104,8 @@ def record_failure(client_ip: str) -> BlockStatus | None:
                 "permanent": False,
                 "blocked_until": now + LOCK_SECONDS,
                 "blocked_at": now,
+                "last_attempt_at": now,
+                "attempts": len(timestamps),
             }
             _save_blocks(blocks)
             # 保留本次窗口内的失败时间戳：锁定期间继续尝试可触发永久锁定。
@@ -118,9 +125,63 @@ def record_blocked_attempt(client_ip: str) -> BlockStatus | None:
         timestamps.append(now)
         if len(timestamps) < LONG_WINDOW_LIMIT:
             _failures[client_ip] = timestamps
+            # 仍在 24 小时锁定中：刷新最后尝试时间与累计次数，便于后台查看。
+            blocks = _load_blocks()
+            entry = blocks.get(client_ip)
+            if entry:
+                entry["last_attempt_at"] = now
+                entry["attempts"] = int(entry.get("attempts") or SHORT_WINDOW_LIMIT) + 1
+                blocks[client_ip] = entry
+                _save_blocks(blocks)
             return None
         blocks = _load_blocks()
-        blocks[client_ip] = {"permanent": True, "blocked_at": now}
+        blocks[client_ip] = {
+            "permanent": True,
+            "blocked_at": now,
+            "last_attempt_at": now,
+            "attempts": len(timestamps),
+        }
         _save_blocks(blocks)
         _failures.pop(client_ip, None)
         return BlockStatus(permanent=True)
+
+
+def list_blocks() -> list[dict]:
+    """返回当前有效的封禁记录（已到期的 24 小时锁定不返回）。"""
+    now = time.time()
+    with _lock:
+        result: list[dict] = []
+        for ip, entry in _load_blocks().items():
+            permanent = bool(entry.get("permanent"))
+            until = float(entry.get("blocked_until") or 0)
+            if not permanent and until <= now:
+                continue
+            attempts = entry.get("attempts")
+            if attempts is None:
+                # 旧记录没有尝试次数：按触发规则回填（24 小时=5 次，永久=10 次）
+                attempts = LONG_WINDOW_LIMIT if permanent else SHORT_WINDOW_LIMIT
+            result.append(
+                {
+                    "ip": ip,
+                    "permanent": permanent,
+                    "attempts": int(attempts),
+                    "blocked_at": entry.get("blocked_at"),
+                    "blocked_until": None if permanent else until,
+                    "last_attempt_at": entry.get("last_attempt_at")
+                    or entry.get("blocked_at"),
+                }
+            )
+        result.sort(key=lambda item: float(item["last_attempt_at"] or 0), reverse=True)
+        return result
+
+
+def remove_block(client_ip: str) -> bool:
+    """解除指定 IP 的封禁；不存在时返回 False。"""
+    with _lock:
+        blocks = _load_blocks()
+        if client_ip not in blocks:
+            return False
+        blocks.pop(client_ip, None)
+        _save_blocks(blocks)
+        _failures.pop(client_ip, None)
+        return True

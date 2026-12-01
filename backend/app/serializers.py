@@ -196,11 +196,11 @@ def _order_payload(
     输出结构完全一致。
     """
     locked = order.check_in_at is not None
-    auto_return_due_at = None
-    if order.check_in_at is not None and order.auto_return_after_minutes and order.return_at is None:
+    auto_complete_due_at = None
+    if order.check_in_at is not None and order.auto_complete_after_minutes and order.complete_at is None:
         from datetime import timedelta
-        auto_return_due_at = to_iso_z(
-            order.check_in_at + timedelta(minutes=order.auto_return_after_minutes)
+        auto_complete_due_at = to_iso_z(
+            order.check_in_at + timedelta(minutes=order.auto_complete_after_minutes)
         )
     items_total = sum(i.quantity * i.unit_price for i in items)
     return {
@@ -238,22 +238,24 @@ def _order_payload(
         "total_amount_fen": items_total + adjustments_total,
         "editable": order.status == "active" and order.check_in_at is None,
         "checked_in": order.check_in_at is not None,
-        "returned": order.return_at is not None,
+        "completed": order.complete_at is not None,
         "check_in_at": to_iso_z(order.check_in_at),
         "check_in_by_user_id": order.check_in_by_user_id,
         "check_in_by_user_name": names.get(order.check_in_by_user_id),
         "check_in_by_user_code": codes.get(order.check_in_by_user_id),
-        "auto_return_after_minutes": order.auto_return_after_minutes,
-        "auto_return_due_at": auto_return_due_at,
-        "auto_return_at": to_iso_z(order.auto_return_at),
-        "auto_return_occurred": order.auto_return_occurred,
-        "return_at": to_iso_z(order.return_at),
-        "return_by_user_id": order.return_by_user_id,
-        "return_by_user_name": names.get(order.return_by_user_id),
-        "return_by_user_code": codes.get(order.return_by_user_id),
-        # 归还操作人是系统用户（2 小时自动归还 / 23:59 强制归还）时为 True
-        "return_by_system": order.return_by_user_id in system_ids,
-        "daily_forced_return_occurred": order.daily_forced_return_occurred,
+        "auto_complete_after_minutes": order.auto_complete_after_minutes,
+        "auto_complete_due_at": auto_complete_due_at,
+        "auto_complete_at": to_iso_z(order.auto_complete_at),
+        "auto_complete_occurred": order.auto_complete_occurred,
+        # 用户取消过系统自动完成：进行中列表据此把超时签到时间标红
+        "auto_complete_disabled": order.auto_complete_disabled,
+        "complete_at": to_iso_z(order.complete_at),
+        "complete_by_user_id": order.complete_by_user_id,
+        "complete_by_user_name": names.get(order.complete_by_user_id),
+        "complete_by_user_code": codes.get(order.complete_by_user_id),
+        # 完成操作人是系统用户（2 小时自动完成 / 23:59 强制完成）时为 True
+        "complete_by_system": order.complete_by_user_id in system_ids,
+        "daily_forced_complete_occurred": order.daily_forced_complete_occurred,
         "created_by_user_id": order.created_by_user_id,
         "created_by_user_name": names.get(order.created_by_user_id),
         "created_by_user_code": codes.get(order.created_by_user_id),
@@ -314,7 +316,7 @@ def order_dict(db: Session, order: Order, items: list[OrderItem] | None = None,
             order.created_by_user_id,
             order.updated_by_user_id,
             order.check_in_by_user_id,
-            order.return_by_user_id,
+            order.complete_by_user_id,
             boat_times.get("departed_by_user_id"),
             boat_times.get("returned_by_user_id"),
             *[
@@ -383,7 +385,7 @@ def orders_dict(db: Session, orders: list[Order]) -> list[dict]:
                 o.created_by_user_id,
                 o.updated_by_user_id,
                 o.check_in_by_user_id,
-                o.return_by_user_id,
+                o.complete_by_user_id,
             )
         )
     for bt in boat_times.values():

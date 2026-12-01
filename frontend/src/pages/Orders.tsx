@@ -749,15 +749,32 @@ export default function Orders() {
     return { tableRows: rows, noRowBorderIds }
   }
 
+  // 桌面端「项目」列宽按实际项目名取最小可用宽度：中文按 14px、半角按 8px 估算，
+  // 再加「* 数量」与单元格左右内边距，保证 4 字名称（如「带队教练」）也在一行内显示
+  const projectColWidth = useMemo(() => {
+    if (isMobile) return 68
+    const names = [...orders, ...inProgressOrders].flatMap((order) =>
+      order.items.map((item) => item.equipment_spec_name ?? item.sale_item_name ?? '—'),
+    )
+    const textWidth = names.reduce((max, name) => {
+      const width = Array.from(name).reduce(
+        (sum, ch) => sum + (/[\x00-\x7F]/.test(ch) ? 8 : 14),
+        0,
+      )
+      return Math.max(max, width + 22)
+    }, 0)
+    return Math.max(96, 32 + textWidth)
+  }, [isMobile, orders, inProgressOrders])
+
   // 列定义按栏位参数化：预订栏显示日期切换表头，进行中栏显示签到时间
   const buildColumns = (paneStatus: OrderStatus | ''): ColumnsType<OrderRow> => [
     {
       title: '客户',
       // 表头居中，内容仍靠左
       onHeaderCell: () => ({ style: { textAlign: 'center' as const } }),
-      // 桌面端：中间「日期」列固定 140px、「项目」列固定最小可用宽度 96px，
+      // 桌面端：中间「日期」列固定 140px、「项目」列固定最小可用宽度，
       // 宽度不足时只压缩客户列，日期与项目内容不换行
-      width: isMobile ? undefined : 'calc(100% - 140px - 96px)',
+      width: isMobile ? undefined : `calc(100% - 140px - ${projectColWidth}px)`,
       render: (_, record) => {
         // 时间分隔行：colSpan 铺满整行，只在本列渲染
         if (record.__divider) {
@@ -817,23 +834,42 @@ export default function Orders() {
         const isLate =
           record.status === 'active' &&
           dayjs().diff(dayjs(record.start_at), 'minute', true) > 30
-        const timeStyle = isLate ? { color: '#cf1322' } : undefined
+        // 进行中：用户取消过系统自动完成，且使用已超过 2 小时 → 签到时间标红
+        const overdueCancelled =
+          paneStatus === 'in_progress' &&
+          record.auto_complete_disabled &&
+          record.check_in_at !== null &&
+          dayjs().diff(dayjs(record.check_in_at), 'minute', true) > 120
+        const timeStyle = isLate || overdueCancelled ? { color: '#cf1322' } : undefined
 
         // --- 桌面端 ---
         if (!isMobile) {
-          const time = dayjs(source).format(!filtersActive && isTodayTab ? 'HH:mm' : 'MM-DD HH:mm')
+          const dateStr = dayjs(source).format('MM-DD')
+          const timeStr = dayjs(source).format('HH:mm')
           if (filtersActive) {
             const meta = STATUS_OPTIONS.find((s) => s.key === record.status)
             return (
-              <Space size={4}>
+              // 允许换行时分段居中：每行（标签+日期 / 时间）各自居中对齐，避免左对齐错位
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  gap: 4,
+                }}
+              >
                 <Tag color={meta?.color} style={{ margin: 0, fontSize: 12, lineHeight: '18px' }}>
                   {meta?.label ?? record.status}
                 </Tag>
-                <span style={timeStyle}>{time}</span>
-              </Space>
+                {/* 日期与时间各自不拆分；列宽不够时允许整体换到第二行 */}
+                <span style={{ ...timeStyle, whiteSpace: 'nowrap' }}>{dateStr}</span>
+                <span style={{ ...timeStyle, whiteSpace: 'nowrap' }}>{timeStr}</span>
+              </div>
             )
           }
-          return <span style={timeStyle}>{time}</span>
+          const time = dayjs(source).format(!filtersActive && isTodayTab ? 'HH:mm' : 'MM-DD HH:mm')
+          return <span style={{ ...timeStyle, whiteSpace: 'nowrap' }}>{time}</span>
         }
 
         // --- 手机端 ---
@@ -870,8 +906,9 @@ export default function Orders() {
     {
       title: '项目',
       align: 'center',
-      // 项目名最多 3 字（如「独木舟*2」），固定为最小可用宽度，不随页面变宽而变宽
-      width: isMobile ? 68 : 96,
+      // 按实际项目名计算最小可用宽度（不随页面变宽），保证「名称 + 数量」一行显示
+      width: projectColWidth,
+      onCell: () => (isMobile ? {} : { style: { whiteSpace: 'nowrap' as const } }),
       render: (_, record) => {
         // 时间分隔行已由首列铺满，本列不再渲染
         if (record.__divider) return { children: null, props: { colSpan: 0 } }

@@ -580,8 +580,8 @@ def _maybe_complete_order(db: Session, order: Order, user: User) -> bool:
         return False
 
     now = utc_now()
-    order.return_at = now
-    order.return_by_user_id = user.id
+    order.complete_at = now
+    order.complete_by_user_id = user.id
     order.status = "completed"
     order.updated_by_user_id = user.id
     return True

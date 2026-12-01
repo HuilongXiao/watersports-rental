@@ -225,7 +225,7 @@ def test_completed_without_checkin_marks_order_start_to_end(logged_in_client):
             {
                 "status": "completed",
                 "check_in_at": None,
-                "return_at": base.replace(hour=13, minute=50),
+                "complete_at": base.replace(hour=13, minute=50),
                 "start_at": base.replace(hour=12, minute=0),
                 "end_at": base.replace(hour=14, minute=0),
             }
@@ -257,7 +257,7 @@ def test_completed_with_checkin_marks_actual_usage_rounded_up(logged_in_client):
             {
                 "status": "completed",
                 "check_in_at": base.replace(hour=12, minute=10),
-                "return_at": base.replace(hour=13, minute=11),
+                "complete_at": base.replace(hour=13, minute=11),
                 "start_at": base.replace(hour=12, minute=0),
                 "end_at": base.replace(hour=14, minute=0),
             }
@@ -288,7 +288,7 @@ def test_completed_with_recheckin_uses_latest_checkin_time(logged_in_client):
                 "status": "completed",
                 # 最初签到 12:00，重新签到改为 13:00，归还 13:40 → 使用 40 分 → 占 2 行
                 "check_in_at": base.replace(hour=13, minute=0),
-                "return_at": base.replace(hour=13, minute=40),
+                "complete_at": base.replace(hour=13, minute=40),
                 "start_at": base.replace(hour=12, minute=0),
                 "end_at": base.replace(hour=14, minute=0),
             }

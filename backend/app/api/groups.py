@@ -13,7 +13,7 @@ from app.db.session import get_db
 from app.models.customer import Customer
 from app.models.group import Group
 from app.models.payment_method import PaymentMethod
-from app.models.settings import DEFAULT_AUTO_RETURN_MINUTES, Setting
+from app.models.settings import DEFAULT_AUTO_COMPLETE_MINUTES, Setting
 from app.models.user import User
 from app.serializers import user_dict
 from app.services.user_service import next_operator_code, normalize_username, username_exists
@@ -104,7 +104,7 @@ def create_group(
         Setting(
             id=str(uuid4()),
             group_id=group.id,
-            auto_return_after_minutes=DEFAULT_AUTO_RETURN_MINUTES,
+            auto_complete_after_minutes=DEFAULT_AUTO_COMPLETE_MINUTES,
             updated_by_user_id=actor_id,
         )
     )

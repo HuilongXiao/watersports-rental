@@ -37,7 +37,7 @@ _ADDITIVE_COLUMNS = [
     ("users", "perm_view_revenue", "BOOLEAN NOT NULL DEFAULT 0"),
     ("settings", "fast_customer_mode", "BOOLEAN NOT NULL DEFAULT 0"),
     ("settings", "boat_numbering_enabled", "BOOLEAN NOT NULL DEFAULT 0"),
-    ("settings", "auto_return_enabled", "BOOLEAN NOT NULL DEFAULT 1"),
+    ("settings", "auto_complete_enabled", "BOOLEAN NOT NULL DEFAULT 1"),
     ("settings", "shop_latitude", "FLOAT"),
     ("settings", "shop_longitude", "FLOAT"),
     ("equipment_specs", "sort_order", "INTEGER NOT NULL DEFAULT 0"),
@@ -55,12 +55,34 @@ _ADDITIVE_COLUMNS = [
     ("payment_items", "order_item_split_id", "VARCHAR(36)"),
     ("orders", "invoice_tax_item_id", "VARCHAR(36)"),
     ("orders", "invoice_tax_rate_bp", "INTEGER"),
+    ("orders", "auto_complete_disabled", "BOOLEAN NOT NULL DEFAULT 0"),
+]
+
+# 订单层面的「归还」统一改名「完成」；船只调配（boat_dispatches）仍保留 return 命名。
+# 旧库启动时把旧列名重命名为新列名，保留数据。
+_RENAMED_COLUMNS = [
+    ("orders", "return_at", "complete_at"),
+    ("orders", "return_by_user_id", "complete_by_user_id"),
+    ("orders", "auto_return_after_minutes", "auto_complete_after_minutes"),
+    ("orders", "auto_return_at", "auto_complete_at"),
+    ("orders", "auto_return_occurred", "auto_complete_occurred"),
+    ("orders", "daily_forced_return_occurred", "daily_forced_complete_occurred"),
+    ("settings", "auto_return_after_minutes", "auto_complete_after_minutes"),
+    ("settings", "auto_return_enabled", "auto_complete_enabled"),
 ]
 
 
 def _existing_columns(bind, table: str) -> set[str]:
     rows = bind.exec_driver_sql(f"PRAGMA table_info({table})").fetchall()
     return {row[1] for row in rows} if rows else set()
+
+
+def _rename_columns(bind) -> None:
+    """Rename legacy order-level 'return' columns to 'complete' (data preserved)."""
+    for table, old, new in _RENAMED_COLUMNS:
+        columns = _existing_columns(bind, table)
+        if old in columns and new not in columns:
+            bind.exec_driver_sql(f"ALTER TABLE {table} RENAME COLUMN {old} TO {new}")
 
 
 def _ensure_additive_columns(bind) -> set[str]:
@@ -251,6 +273,8 @@ def initialize_database() -> None:
     """
     Base.metadata.create_all(bind=engine)
     with engine.begin() as bind:
+        # 先重命名遗留列，再进行新增列迁移（旧库重建 orders 时会用到新列名）
+        _rename_columns(bind)
         added = _ensure_additive_columns(bind)
         _carry_over_auto_export_flags(bind, added)
     _migrate_customers_identity_constraint()
@@ -307,7 +331,7 @@ def _migrate_orders_status_constraint() -> None:
     with engine.begin() as bind:
         bind.exec_driver_sql(
             "UPDATE orders SET status = 'in_progress' "
-            "WHERE status = 'active' AND check_in_at IS NOT NULL AND return_at IS NULL"
+            "WHERE status = 'active' AND check_in_at IS NOT NULL AND complete_at IS NULL"
         )
 
 

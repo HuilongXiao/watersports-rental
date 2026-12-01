@@ -3,7 +3,7 @@ from uuid import uuid4
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.settings import DEFAULT_AUTO_RETURN_MINUTES, Setting
+from app.models.settings import DEFAULT_AUTO_COMPLETE_MINUTES, Setting
 from app.models.user import User
 
 
@@ -14,7 +14,7 @@ def get_settings(db: Session, group_id: str) -> Setting:
         setting = Setting(
             id=str(uuid4()),
             group_id=group_id,
-            auto_return_after_minutes=DEFAULT_AUTO_RETURN_MINUTES,
+            auto_complete_after_minutes=DEFAULT_AUTO_COMPLETE_MINUTES,
             updated_by_user_id=system.id if system else "",
         )
         db.add(setting)
@@ -23,23 +23,23 @@ def get_settings(db: Session, group_id: str) -> Setting:
 
 
 def update_settings(
-    db: Session, user: User, auto_return_after_minutes: int, group_id: str | None = None,
+    db: Session, user: User, auto_complete_after_minutes: int, group_id: str | None = None,
     *, fast_customer_mode: bool = False, boat_numbering_enabled: bool = False,
-    auto_return_enabled: bool = True,
+    auto_complete_enabled: bool = True,
     shop_latitude: float | None = None, shop_longitude: float | None = None,
     shop_name: str | None = None, shop_phone: str | None = None,
     shop_address: str | None = None,
 ) -> Setting:
-    if auto_return_after_minutes < 1:
-        raise ValueError("auto_return_after_minutes must be >= 1")
+    if auto_complete_after_minutes < 1:
+        raise ValueError("auto_complete_after_minutes must be >= 1")
     effective_group_id = group_id or user.group_id
     if not effective_group_id:
         raise ValueError("当前用户未归属任何 Group")
     setting = get_settings(db, effective_group_id)
-    setting.auto_return_after_minutes = auto_return_after_minutes
+    setting.auto_complete_after_minutes = auto_complete_after_minutes
     setting.fast_customer_mode = fast_customer_mode
     setting.boat_numbering_enabled = boat_numbering_enabled
-    setting.auto_return_enabled = auto_return_enabled
+    setting.auto_complete_enabled = auto_complete_enabled
     setting.shop_latitude = shop_latitude
     setting.shop_longitude = shop_longitude
     # 门店信息：空字符串按未填写处理

@@ -12,6 +12,20 @@ import './index.css'
 
 dayjs.locale('zh-cn')
 
+// 数字输入框（antd InputNumber）在手机端默认唤起数字键盘：
+// 全局监听聚焦事件为未指定 inputMode 的数字输入框补上 decimal，
+// 避免在每一处 InputNumber 上重复声明；已显式指定的（如 tel）保持不变。
+document.addEventListener(
+  'focusin',
+  (event) => {
+    const target = event.target
+    if (!(target instanceof HTMLInputElement)) return
+    if (!target.closest('.ant-input-number')) return
+    if (!target.inputMode) target.inputMode = 'decimal'
+  },
+  true,
+)
+
 // 前端耗时上报开关（存在 localStorage['enable_tracing']）。
 // 手机浏览器没有控制台，用网址参数一次性设置最方便：
 //   访问 /?tracing=1 开启并记住；/?tracing=0 关闭。

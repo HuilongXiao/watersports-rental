@@ -48,7 +48,7 @@ def dashboard(
         counts[st] = counts.get(st, 0) + int(n)
     today_orders = sum(counts.values())
 
-    # 当前进行中（未归还）订单数：跨业务日统计，保持原口径
+    # 当前进行中（未完成）订单数：跨业务日统计，保持原口径
     checked_in_now = int(
         db.scalar(
             select(func.count())
@@ -86,7 +86,7 @@ def dashboard(
         "completed", 0
     )
 
-    # 低库存：一次聚合当前占用（已签到未归还）数量，替代逐规格查询
+    # 低库存：一次聚合当前占用（已签到未完成）数量，替代逐规格查询
     occupied_by_spec = {
         sid: int(v)
         for sid, v in db.execute(
@@ -95,7 +95,7 @@ def dashboard(
             .join(Order, Order.id == OrderItem.order_id)
             .where(
                 Order.check_in_at.is_not(None),
-                Order.return_at.is_(None),
+                Order.complete_at.is_(None),
                 Order.is_deleted.is_(False),
             )
             .group_by(OrderItem.equipment_spec_id)

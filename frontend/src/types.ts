@@ -229,19 +229,21 @@ export interface Order {
   total_amount_fen: number
   editable: boolean
   checked_in: boolean
-  returned: boolean
+  completed: boolean
   check_in_at: string | null
   check_in_by_user_name?: string | null
   check_in_by_user_code?: string | null
-  auto_return_after_minutes: number | null
-  auto_return_due_at: string | null
-  auto_return_at: string | null
-  auto_return_occurred: boolean
-  return_at: string | null
-  return_by_user_name?: string | null
-  return_by_user_code?: string | null
-  return_by_system: boolean
-  daily_forced_return_occurred: boolean
+  auto_complete_after_minutes: number | null
+  auto_complete_due_at: string | null
+  auto_complete_at: string | null
+  auto_complete_occurred: boolean
+  /** 用户取消过系统的自动完成（超时自动完成） */
+  auto_complete_disabled: boolean
+  complete_at: string | null
+  complete_by_user_name?: string | null
+  complete_by_user_code?: string | null
+  complete_by_system: boolean
+  daily_forced_complete_occurred: boolean
   created_by_user_name?: string | null
   created_by_user_code?: string | null
   created_at: string
@@ -296,8 +298,8 @@ export interface PaymentMethod {
 }
 
 export interface AppSettings {
-  auto_return_after_minutes: number
-  auto_return_enabled: boolean
+  auto_complete_after_minutes: number
+  auto_complete_enabled: boolean
   fast_customer_mode: boolean
   boat_numbering_enabled: boolean
   shop_latitude: number | null

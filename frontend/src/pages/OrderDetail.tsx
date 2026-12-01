@@ -35,6 +35,26 @@ const STATUS_META: Record<OrderStatus, { label: string; color: string }> = {
   no_show: { label: '爽约', color: 'red' },
 }
 
+// 付款勾选属于现场收款标记（不写后端），按订单持久化到 localStorage，
+// 退出订单再进入（含刷新）仍保留点击过的绿色状态。
+function paidStorageKey(orderId: string) {
+  return `wsr-order-paid-items:${orderId}`
+}
+
+function readPaidItems(orderId: string): Record<string, boolean> {
+  try {
+    const raw = localStorage.getItem(paidStorageKey(orderId))
+    if (!raw) return {}
+    const parsed = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object') return {}
+    return Object.fromEntries(
+      Object.entries(parsed).filter(([, value]) => value === true),
+    ) as Record<string, boolean>
+  } catch {
+    return {}
+  }
+}
+
 // Tabler「map-share」图标（内联 SVG，避免引入额外图标包）
 function MapShareIcon() {
   return (
@@ -338,10 +358,21 @@ export default function OrderDetail({
       .catch((error) => message.error(error.message))
   }, [load, message])
 
-  // 切换订单时清空付款勾选
+  // 切换订单时加载该订单已勾选的付款状态（localStorage 持久化）
   useEffect(() => {
-    setPaidItems({})
+    setPaidItems(id ? readPaidItems(id) : {})
   }, [id])
+
+  // 写入付款勾选状态，供退出后再次进入时恢复
+  const setPaidState = (next: Record<string, boolean>) => {
+    setPaidItems(next)
+    if (!id) return
+    try {
+      localStorage.setItem(paidStorageKey(id), JSON.stringify(next))
+    } catch {
+      // 隐私模式等场景写入失败时忽略，仅本次会话生效
+    }
+  }
 
   const doCheckIn = async () => {
     try {
@@ -397,7 +428,7 @@ export default function OrderDetail({
   const completeWithBoats = async () => {
     setCompleteSubmitting(true)
     try {
-      await api.post(`/api/orders/${id}/return`)
+      await api.post(`/api/orders/${id}/complete`)
       message.success('已完成')
       setCompleteOpen(false)
       await load()
@@ -634,7 +665,8 @@ export default function OrderDetail({
     setItemAdjustSplitId(row.splitId)
     setItemAdjustMode(mode)
     setItemAdjustMax(row.amountFen)
-    setItemAdjustAmount(mode === 'price' ? row.amountFen / 100 : null)
+    // 调整价格不预填原金额（原金额改为灰色占位提示），用户可直接输入新金额
+    setItemAdjustAmount(null)
     setItemAdjustNote('')
   }
 
@@ -700,6 +732,10 @@ export default function OrderDetail({
   // 提交按行调整（调整价格 / 退款）
   const submitItemAdjust = async () => {
     if (!itemAdjustItem) return
+    if (itemAdjustAmount === null) {
+      message.warning(itemAdjustMode === 'refund' ? '请输入退款金额' : '请输入调整后金额')
+      return
+    }
     const amountFen = yuanToFenSafe(itemAdjustAmount ?? 0)
     if (amountFen < 0) {
       message.warning('金额不能为负数')
@@ -837,24 +873,32 @@ export default function OrderDetail({
               </Descriptions.Item>
             </>
           )}
-          {/* 开始时间：有船只出发 → 最早的出发时间；已签到 → 签到时间；否则为下单时填写的开始时间 */}
+          {/* 开始时间：有船只出发 → 最早的出发时间；已签到 → 签到时间；否则为下单时填写的开始时间；
+              操作员与之对应：出发人 / 签到人 / 建单人 */}
           {(() => {
             const effective = order.boat_departed_at ?? order.check_in_at ?? order.start_at
             if (!effective) return <Descriptions.Item label="开始时间">{null}</Descriptions.Item>
+            const by = order.boat_departed_at
+              ? (order.boat_departed_by_user_code ?? order.boat_departed_by_user_name ?? '')
+              : order.check_in_at
+                ? (order.check_in_by_user_code ?? order.check_in_by_user_name ?? '')
+                : (order.created_by_user_code ?? order.created_by_user_name ?? '')
             return (
-              <Descriptions.Item label="开始时间">{dayjs(effective).format('HH:mm')}</Descriptions.Item>
+              <Descriptions.Item label="开始时间">
+                {`${dayjs(effective).format('HH:mm')}${by ? `（${by}）` : ''}`}
+              </Descriptions.Item>
             )
           })()}
-          {/* 完成时间：有船只调配且已返还 → 显示返还时间；否则显示操作的完成时间或系统自动归还时间 */}
+          {/* 完成时间：有船只调配且已返还 → 显示返还时间；否则显示操作的完成时间或系统自动完成时间 */}
           {(() => {
-            const effective = order.boat_returned_at ?? order.return_at
+            const effective = order.boat_returned_at ?? order.complete_at
             if (!effective) return <Descriptions.Item label="完成时间">{null}</Descriptions.Item>
             const d = dayjs(effective)
             const by = order.boat_returned_at
               ? (order.boat_returned_by_user_code ?? order.boat_returned_by_user_name ?? '')
-              : order.return_by_system
+              : order.complete_by_system
                 ? '系统'
-                : (order.return_by_user_code ?? order.return_by_user_name ?? '')
+                : (order.complete_by_user_code ?? order.complete_by_user_name ?? '')
             return (
               <Descriptions.Item label="完成时间">
                 {isDesktop ? (
@@ -945,7 +989,7 @@ export default function OrderDetail({
                   {payButton(
                     allPaid,
                     () =>
-                      setPaidItems(
+                      setPaidState(
                         allPaid
                           ? {}
                           : Object.fromEntries(itemRows.map((row) => [row.key, true])),
@@ -1027,7 +1071,7 @@ export default function OrderDetail({
               render: (_, row) =>
                 payButton(
                   Boolean(paidItems[row.key]),
-                  () => setPaidItems((prev) => ({ ...prev, [row.key]: !prev[row.key] })),
+                  () => setPaidState({ ...paidItems, [row.key]: !paidItems[row.key] }),
                   moneyText(row.amountFen),
                 ),
             },
@@ -1284,9 +1328,14 @@ export default function OrderDetail({
                 min={itemAdjustMode === 'refund' ? 0.01 : 0}
                 max={itemAdjustMode === 'refund' ? itemAdjustMax / 100 : undefined}
                 precision={2}
+                inputMode="decimal"
                 addonBefore="¥"
                 style={{ width: '100%' }}
-                placeholder={itemAdjustMode === 'refund' ? '请输入退款金额' : '请输入调整后金额'}
+                placeholder={
+                  itemAdjustMode === 'refund'
+                    ? '请输入退款金额'
+                    : fenToYuan(itemAdjustMax)
+                }
               />
             </Form.Item>
             <Form.Item label="备注" required>
@@ -1518,7 +1567,7 @@ export default function OrderDetail({
         {canEditOrder && order.status === 'active' && !order.checked_in && today && (
           <Popconfirm
             title="确认签到？"
-            description="签到以服务器当前时间为准，超过自动归还时限后将由系统自动归还。"
+            description="签到以服务器当前时间为准，超过自动完成时限后将由系统自动完成。"
             onConfirm={doCheckIn}
             overlayStyle={{ maxWidth: '70vw', width: 'auto' }}
           >
@@ -1528,7 +1577,7 @@ export default function OrderDetail({
         {canEditOrder && order.status === 'in_progress' && (
           <Popconfirm
             title="取消签到？"
-            description="将清除签到与自动归还时限记录，订单恢复为未签到活动状态。"
+            description="将清除签到与自动完成时限记录，订单恢复为未签到活动状态。"
             onConfirm={() => action(`/api/orders/${order.id}/cancel-check-in`, '已取消签到')}
           >
             <Button>取消签到</Button>
@@ -1545,16 +1594,16 @@ export default function OrderDetail({
           ) : (
             <Popconfirm
               title="确认完成？"
-              onConfirm={() => action(`/api/orders/${order.id}/return`, '已完成')}
+              onConfirm={() => action(`/api/orders/${order.id}/complete`, '已完成')}
             >
               <Button type="primary" ghost>完成</Button>
             </Popconfirm>
           ))}
-        {canEditOrder && order.returned && (
+        {canEditOrder && order.completed && (
           <Popconfirm
             title="取消完成？"
             description="订单将恢复为活动状态。"
-            onConfirm={() => action(`/api/orders/${order.id}/cancel-return`, '已取消完成')}
+            onConfirm={() => action(`/api/orders/${order.id}/cancel-complete`, '已取消完成')}
           >
             <Button>取消完成</Button>
           </Popconfirm>

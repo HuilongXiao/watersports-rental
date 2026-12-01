@@ -25,7 +25,7 @@ from app.db.session import SessionLocal
 from app.models.customer import Customer
 from app.models.group import Group
 from app.models.payment_method import PaymentMethod
-from app.models.settings import DEFAULT_AUTO_RETURN_MINUTES, SETTINGS_SINGLETON_ID, Setting
+from app.models.settings import DEFAULT_AUTO_COMPLETE_MINUTES, SETTINGS_SINGLETON_ID, Setting
 from app.models.user import User
 from app.services.user_service import backfill_operator_codes, find_by_username
 
@@ -131,7 +131,7 @@ def seed_system_data() -> None:
                     Setting(
                         id=str(uuid4()),
                         group_id=default_group.id,
-                        auto_return_after_minutes=DEFAULT_AUTO_RETURN_MINUTES,
+                        auto_complete_after_minutes=DEFAULT_AUTO_COMPLETE_MINUTES,
                         updated_by_user_id=system.id,
                     )
                 )

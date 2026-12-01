@@ -116,7 +116,7 @@ def export_orders(
             "创建时间",
             "散客",
             "签到时间",
-            "归还时间",
+            "完成时间",
             "使用时间",
             "成人",
             "儿童",
@@ -173,8 +173,8 @@ def export_orders(
             _time_str(order.created_at),
             "散客" if order.is_walk_in else "",
             _time_str(order.check_in_at),
-            _time_str(order.return_at),
-            _duration_str(order.check_in_at, order.return_at),
+            _time_str(order.complete_at),
+            _duration_str(order.check_in_at, order.complete_at),
             str(order.adult_count),
             str(order.child_count),
             f"{grand_total / 100:.2f}",
@@ -322,7 +322,7 @@ def export_customer_orders(
     writer.writerow([
         "订单号", "订单状态", "微信昵称", "订单日期", "订单时间", "创建日期", "创建时间",
         "散客",
-        "签到时间", "归还时间", "使用时间", "成人", "儿童", "消费总额(元)",
+        "签到时间", "完成时间", "使用时间", "成人", "儿童", "消费总额(元)",
         "类目排序", "类目名称", "备注", "数量", "单价(元)", "类目总额(元)", "付款方式",
     ] + (["是否被删除"] if include_deleted else []))
 
@@ -352,8 +352,8 @@ def export_customer_orders(
             _date_str(order.start_at), _time_str(order.start_at),
             _date_str(order.created_at), _time_str(order.created_at),
             "散客" if order.is_walk_in else "",
-            _time_str(order.check_in_at), _time_str(order.return_at),
-            _duration_str(order.check_in_at, order.return_at),
+            _time_str(order.check_in_at), _time_str(order.complete_at),
+            _duration_str(order.check_in_at, order.complete_at),
             str(order.adult_count), str(order.child_count),
             f"{grand_total / 100:.2f}",
         ]

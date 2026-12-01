@@ -27,7 +27,7 @@ export function formatDurationMinutes(totalMinutes: number): string {
   return h > 0 ? `${h}小时${m}分` : `${m}分`
 }
 
-// 两个 ISO 时间之间的时长文案（归还时间 − 开始时间）
+// 两个 ISO 时间之间的时长文案（完成时间 − 开始时间）
 export function formatDurationBetween(startIso: string, endIso: string): string {
   return formatDurationMinutes(dayjs(endIso).diff(dayjs(startIso), 'minute', true))
 }

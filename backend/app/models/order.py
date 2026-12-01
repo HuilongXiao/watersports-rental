@@ -47,12 +47,15 @@ class Order(Base):
 
     check_in_at: Mapped[object | None] = mapped_column(UtcDateTime(), nullable=True)
     check_in_by_user_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
-    auto_return_after_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    auto_return_at: Mapped[object | None] = mapped_column(UtcDateTime(), nullable=True)
-    auto_return_occurred: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    return_at: Mapped[object | None] = mapped_column(UtcDateTime(), nullable=True)
-    return_by_user_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
-    daily_forced_return_occurred: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    auto_complete_after_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    auto_complete_at: Mapped[object | None] = mapped_column(UtcDateTime(), nullable=True)
+    auto_complete_occurred: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    complete_at: Mapped[object | None] = mapped_column(UtcDateTime(), nullable=True)
+    complete_by_user_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    daily_forced_complete_occurred: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # 用户取消过系统自动完成（超时自动完成 / 日终强制完成）后置为 True：
+    # 之后系统不再自动完成该订单，直到用户手动完成
+    auto_complete_disabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     created_by_user_id: Mapped[str] = mapped_column(String(36), nullable=False)
     updated_by_user_id: Mapped[str] = mapped_column(String(36), nullable=False)

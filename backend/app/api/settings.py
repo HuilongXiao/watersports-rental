@@ -14,8 +14,8 @@ router = APIRouter(prefix="/api/settings", tags=["settings"])
 
 
 class SettingsInput(BaseModel):
-    auto_return_after_minutes: int = Field(ge=1)
-    auto_return_enabled: bool = True
+    auto_complete_after_minutes: int = Field(ge=1)
+    auto_complete_enabled: bool = True
     fast_customer_mode: bool = False
     boat_numbering_enabled: bool = False
     # 店铺坐标（每个 Group 独立），用于顶部天气信息；未填写为 None
@@ -53,8 +53,8 @@ def get_settings(
     group_id = _resolve_group_id(db, user, active_group_id)
     setting = settings_service.get_settings(db, group_id)
     result = {
-        "auto_return_after_minutes": setting.auto_return_after_minutes,
-        "auto_return_enabled": setting.auto_return_enabled,
+        "auto_complete_after_minutes": setting.auto_complete_after_minutes,
+        "auto_complete_enabled": setting.auto_complete_enabled,
         "fast_customer_mode": setting.fast_customer_mode,
         "boat_numbering_enabled": setting.boat_numbering_enabled,
         "shop_latitude": setting.shop_latitude,
@@ -95,10 +95,10 @@ def update_settings(
         )
     try:
         setting = settings_service.update_settings(
-            db, user, payload.auto_return_after_minutes, group_id,
+            db, user, payload.auto_complete_after_minutes, group_id,
             fast_customer_mode=payload.fast_customer_mode,
             boat_numbering_enabled=payload.boat_numbering_enabled,
-            auto_return_enabled=payload.auto_return_enabled,
+            auto_complete_enabled=payload.auto_complete_enabled,
             shop_latitude=payload.shop_latitude,
             shop_longitude=payload.shop_longitude,
             shop_name=payload.shop_name,
@@ -108,8 +108,8 @@ def update_settings(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return {
-        "auto_return_after_minutes": setting.auto_return_after_minutes,
-        "auto_return_enabled": setting.auto_return_enabled,
+        "auto_complete_after_minutes": setting.auto_complete_after_minutes,
+        "auto_complete_enabled": setting.auto_complete_enabled,
         "fast_customer_mode": setting.fast_customer_mode,
         "boat_numbering_enabled": setting.boat_numbering_enabled,
         "shop_latitude": setting.shop_latitude,

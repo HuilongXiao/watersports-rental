@@ -26,7 +26,7 @@ from app.models.group import Group
 from app.models.inventory import InventoryConfiguration
 from app.models.order import Order, OrderItem
 from app.models.payment import OrderItemSplit, PaymentItem
-from app.models.settings import DEFAULT_AUTO_RETURN_MINUTES, Setting
+from app.models.settings import DEFAULT_AUTO_COMPLETE_MINUTES, Setting
 from app.models.user import User
 from app.services import payment_method_service
 from app.services.inventory_service import occupied_quantity
@@ -794,10 +794,10 @@ def mark_no_show(
 def complete_order(
     db: Session, user: User, order_id: str, active_group_id: str | None = None
 ) -> Order:
-    """Active → completed without check-in/return (e.g. forgotten records)."""
+    """Active → completed without check-in/complete (e.g. forgotten records)."""
     order = get_order(db, order_id, user, active_group_id)
     if order.check_in_at is not None:
-        raise HTTPException(status_code=409, detail="已签到订单请使用归还操作完成")
+        raise HTTPException(status_code=409, detail="已签到订单请使用完成操作")
     _transition(order, "completed")
     order.updated_by_user_id = user.id
     db.commit()
@@ -809,8 +809,8 @@ def restore_order(
     db: Session, user: User, order_id: str, active_group_id: str | None = None
 ) -> Order:
     order = get_order(db, order_id, user, active_group_id)
-    # 已完成订单保留归还时间，直接回退会产生“预订但已归还”的矛盾状态；
-    # 这类订单应走 cancel_return（取消完成），由它清空归还信息并回到活动状态。
+    # 已完成订单保留完成时间，直接回退会产生“预订但已完成”的矛盾状态；
+    # 这类订单应走 cancel_complete（取消完成），由它清空完成信息并回到活动状态。
     if order.status == "completed":
         raise HTTPException(status_code=409, detail="已完成订单请使用「取消完成」恢复")
     _transition(order, "active")
@@ -836,8 +836,8 @@ def check_in(
     order = get_order(db, order_id, user, active_group_id)
     if order.status != "active":
         raise HTTPException(status_code=409, detail="只有 active 订单可以签到")
-    if order.return_at is not None:
-        raise HTTPException(status_code=409, detail="订单已存在有效归还，请先取消归还")
+    if order.complete_at is not None:
+        raise HTTPException(status_code=409, detail="订单已完成，请先取消完成")
     _assert_order_business_day(order)
 
     now = utc_now()
@@ -853,19 +853,19 @@ def check_in(
         effective_group_id = first_group.id if first_group else None
     if effective_group_id is not None:
         settings: Setting = get_settings(db, effective_group_id)
-        # 自动归还关闭时不写入时限，订单只有人工归还才会结束
-        auto_return_minutes = (
-            settings.auto_return_after_minutes if settings.auto_return_enabled else None
+        # 自动完成关闭时不写入时限，订单只有人工完成才会结束
+        auto_complete_minutes = (
+            settings.auto_complete_after_minutes if settings.auto_complete_enabled else None
         )
     else:
-        auto_return_minutes = DEFAULT_AUTO_RETURN_MINUTES
+        auto_complete_minutes = DEFAULT_AUTO_COMPLETE_MINUTES
     order.check_in_at = now
     order.check_in_by_user_id = user.id
-    order.auto_return_after_minutes = auto_return_minutes
-    order.auto_return_occurred = False
-    order.auto_return_at = None
-    order.daily_forced_return_occurred = False
-    # 预订 → 进行中（正式状态：已签到未归还）
+    order.auto_complete_after_minutes = auto_complete_minutes
+    order.auto_complete_occurred = False
+    order.auto_complete_at = None
+    order.daily_forced_complete_occurred = False
+    # 预订 → 进行中（正式状态：已签到未完成）
     order.status = "in_progress"
     order.updated_by_user_id = user.id
     db.commit()
@@ -900,13 +900,15 @@ def cancel_check_in(
     order = get_order(db, order_id, user, active_group_id)
     if order.check_in_at is None:
         raise HTTPException(status_code=409, detail="订单未签到")
-    if order.return_at is not None:
-        raise HTTPException(status_code=409, detail="存在有效归还，请先取消归还")
+    if order.complete_at is not None:
+        raise HTTPException(status_code=409, detail="订单已完成，请先取消完成")
     order.check_in_at = None
     order.check_in_by_user_id = None
-    order.auto_return_after_minutes = None
-    order.auto_return_at = None
-    order.auto_return_occurred = False
+    order.auto_complete_after_minutes = None
+    order.auto_complete_at = None
+    order.auto_complete_occurred = False
+    # 取消签到后订单不再处于使用中，重新签到时恢复系统的自动完成规则
+    order.auto_complete_disabled = False
     # 进行中 → 预订（取消签到回到未签到状态）
     if order.status == "in_progress":
         order.status = "active"
@@ -916,12 +918,12 @@ def cancel_check_in(
     return order
 
 
-def return_order(
+def complete_order(
     db: Session, user: User, order_id: str, active_group_id: str | None = None
 ) -> Order:
     order = get_order(db, order_id, user, active_group_id)
     if order.status not in ("active", "in_progress"):
-        raise HTTPException(status_code=409, detail="只有进行中或预订的订单可以归还")
+        raise HTTPException(status_code=409, detail="只有进行中或预订的订单可以完成")
     # 完成订单：只要求完成日期不早于订单日期（当天或之后都可以），不要求签到
     today_date = business_date(utc_now())
     order_date = business_date(order.start_at)
@@ -936,17 +938,17 @@ def return_order(
 
     now = utc_now()
     system_user = None
-    if order.return_at is not None:
-        # Allowed only as a human correction after an automatic (System User) return.
+    if order.complete_at is not None:
+        # Allowed only as a human correction after an automatic (System User) completion.
         system_user = db.scalar(select(User).where(User.is_system.is_(True)))
-        if order.return_by_user_id != (system_user.id if system_user else None):
-            raise HTTPException(status_code=409, detail="订单已归还")
-        if order.auto_return_at is not None and now <= order.auto_return_at:
-            raise HTTPException(status_code=409, detail="人工归还修正时间必须晚于自动归还时间")
+        if order.complete_by_user_id != (system_user.id if system_user else None):
+            raise HTTPException(status_code=409, detail="订单已完成")
+        if order.auto_complete_at is not None and now <= order.auto_complete_at:
+            raise HTTPException(status_code=409, detail="人工完成修正时间必须晚于自动完成时间")
     else:
         if order.check_in_at is not None:
             if now <= order.check_in_at:
-                raise HTTPException(status_code=409, detail="归还时间必须晚于签到时间")
+                raise HTTPException(status_code=409, detail="完成时间必须晚于签到时间")
 
     # 订单完成时，仍未操作返还的出发船只一并标记返还（释放库存并记录返还时间）
     outstanding = list(
@@ -962,8 +964,8 @@ def return_order(
         dispatch.returned_at = now
         dispatch.returned_by_user_id = user.id
 
-    order.return_at = now
-    order.return_by_user_id = user.id
+    order.complete_at = now
+    order.complete_by_user_id = user.id
     order.status = "completed"
     order.updated_by_user_id = user.id
     db.commit()
@@ -971,18 +973,26 @@ def return_order(
     return order
 
 
-def cancel_return(
+def cancel_complete(
     db: Session, user: User, order_id: str, active_group_id: str | None = None
 ) -> Order:
     order = get_order(db, order_id, user, active_group_id)
-    if order.return_at is None:
-        raise HTTPException(status_code=409, detail="订单没有可取消的归还")
-    order.return_at = None
-    order.return_by_user_id = None
-    order.daily_forced_return_occurred = False
-    # Historical auto return snapshot fields are intentionally preserved.
+    if order.complete_at is None:
+        raise HTTPException(status_code=409, detail="订单没有可取消的完成")
+    # 本次取消的是否为系统自动完成（超时自动完成 / 日终强制完成）：
+    # 若是，则关闭该订单的后续自动完成，避免取消后又被系统立刻完成
+    system_user = _get_system_user(db)
+    cancelled_system_completion = bool(
+        system_user is not None and order.complete_by_user_id == system_user.id
+    )
+    order.complete_at = None
+    order.complete_by_user_id = None
+    order.daily_forced_complete_occurred = False
+    if cancelled_system_completion:
+        order.auto_complete_disabled = True
+    # Historical auto completion snapshot fields are intentionally preserved.
     if order.status == "completed":
-        # Cancelled return: back to 进行中 if checked in, otherwise back to 预订.
+        # Cancelled completion: back to 进行中 if checked in, otherwise back to 预订.
         order.status = "in_progress" if order.check_in_at is not None else "active"
     order.updated_by_user_id = user.id
     db.commit()
@@ -994,13 +1004,14 @@ def _get_system_user(db: Session) -> User | None:
     return db.scalar(select(User).where(User.is_system.is_(True)))
 
 
-def auto_return_overdue_orders(db: Session) -> list[Order]:
-    """Scan for checked-in in_progress orders past their auto-return deadline.
+def auto_complete_overdue_orders(db: Session) -> list[Order]:
+    """Scan for checked-in in_progress orders past their auto-complete deadline.
 
-    Always evaluates against the *current* (last-effective) check_in_at,
-    regardless of whether a previous auto-return was later cancelled.
+    Evaluates against the *current* (last-effective) check_in_at. Orders whose
+    previous system auto-completion was cancelled by a user are skipped, so the
+    system will not complete them again until a user completes them manually.
     Performed by the System User as a background safety mechanism. Returns the
-    list of orders that were auto-returned in this scan.
+    list of orders that were auto-completed in this scan.
     """
     system_user = _get_system_user(db)
     if system_user is None:
@@ -1010,15 +1021,16 @@ def auto_return_overdue_orders(db: Session) -> list[Order]:
         select(Order)
         .where(Order.status == "in_progress")
         .where(Order.check_in_at.is_not(None))
-        .where(Order.return_at.is_(None))
-        .where(Order.auto_return_after_minutes.is_not(None))
+        .where(Order.complete_at.is_(None))
+        .where(Order.auto_complete_after_minutes.is_not(None))
+        .where(Order.auto_complete_disabled.is_(False))
         .where(Order.is_deleted.is_(False))
     )
     returned: list[Order] = []
-    # 关闭了自动归还的 Group 整体跳过
-    auto_return_disabled_groups = set(
+    # 关闭了自动完成的 Group 整体跳过
+    auto_complete_disabled_groups = set(
         db.scalars(
-            select(Setting.group_id).where(Setting.auto_return_enabled.is_(False))
+            select(Setting.group_id).where(Setting.auto_complete_enabled.is_(False))
         ).all()
     )
     # 已经操作过船只出发的订单由「船只调配」流程负责完成，不做超时自动完成
@@ -1026,17 +1038,17 @@ def auto_return_overdue_orders(db: Session) -> list[Order]:
         db.scalars(select(BoatDispatch.order_id).distinct()).all()
     )
     for order in db.scalars(stmt).all():
-        if order.group_id in auto_return_disabled_groups:
+        if order.group_id in auto_complete_disabled_groups:
             continue
         if order.id in dispatched_order_ids:
             continue
-        deadline = order.check_in_at + timedelta(minutes=order.auto_return_after_minutes)
+        deadline = order.check_in_at + timedelta(minutes=order.auto_complete_after_minutes)
         if now < deadline:
             continue
-        order.return_at = now
-        order.return_by_user_id = system_user.id
-        order.auto_return_at = now
-        order.auto_return_occurred = True
+        order.complete_at = now
+        order.complete_by_user_id = system_user.id
+        order.auto_complete_at = now
+        order.auto_complete_occurred = True
         order.status = "completed"
         order.updated_by_user_id = system_user.id
         returned.append(order)
@@ -1047,11 +1059,11 @@ def auto_return_overdue_orders(db: Session) -> list[Order]:
     return returned
 
 
-def daily_forced_return(db: Session) -> list[Order]:
-    """End-of-day safety net: force-return every active checked-in order.
+def daily_forced_complete(db: Session) -> list[Order]:
+    """End-of-day safety net: force-complete every active checked-in order.
 
     Performed by the System User at 23:59 Asia/Shanghai. Returns the list of
-    orders that were force-returned in this run.
+    orders that were force-completed in this run.
     """
     system_user = _get_system_user(db)
     if system_user is None:
@@ -1061,14 +1073,14 @@ def daily_forced_return(db: Session) -> list[Order]:
         select(Order)
         .where(Order.status == "in_progress")
         .where(Order.check_in_at.is_not(None))
-        .where(Order.return_at.is_(None))
+        .where(Order.complete_at.is_(None))
         .where(Order.is_deleted.is_(False))
     )
     returned: list[Order] = []
     for order in db.scalars(stmt).all():
-        order.return_at = now
-        order.return_by_user_id = system_user.id
-        order.daily_forced_return_occurred = True
+        order.complete_at = now
+        order.complete_by_user_id = system_user.id
+        order.daily_forced_complete_occurred = True
         order.status = "completed"
         order.updated_by_user_id = system_user.id
         returned.append(order)

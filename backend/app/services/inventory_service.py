@@ -33,7 +33,7 @@ def occupied_quantity(db: Session, equipment_spec_id: str) -> int:
         .where(
             OrderItem.equipment_spec_id == equipment_spec_id,
             Order.check_in_at.is_not(None),
-            Order.return_at.is_(None),
+            Order.complete_at.is_(None),
             Order.is_deleted.is_(False),
         )
     ).all()
@@ -230,16 +230,16 @@ def compute_slot_occupancy(
                 )
         elif order.status == "completed":
             if not order.check_in_at:
-                # 未签到直接归还：标注订单开始→结束时间
+                # 未签到直接完成：标注订单开始→结束时间
                 s = to_shanghai(order.start_at).replace(second=0, microsecond=0)
                 e = to_shanghai(order.end_at).replace(second=0, microsecond=0)
                 span = (_floor_idx(s), max(_floor_idx(s) + 1, _ceil_idx(e)))
                 start_time = s
                 end_time = e
             else:
-                # 有签到：按实际使用时长（归还-签到，向上取整到半小时）
+                # 有签到：按实际使用时长（完成-签到，向上取整到半小时）
                 ci = to_shanghai(order.check_in_at).replace(second=0, microsecond=0)
-                usage_end = to_shanghai(order.return_at or order.end_at)
+                usage_end = to_shanghai(order.complete_at or order.end_at)
                 count = max(1, math.ceil((usage_end - ci).total_seconds() / SLOT_SECONDS))
                 span = (_floor_idx(ci), _floor_idx(ci) + count)
                 start_time = ci
@@ -432,7 +432,7 @@ def check_order_conflicts(
 
     pseudo_order = SimpleNamespace(
         id="__new__", status="active", start_at=start_at_utc,
-        end_at=None, check_in_at=None, return_at=None,
+        end_at=None, check_in_at=None, complete_at=None,
     )
     pseudo_items = [
         SimpleNamespace(equipment_spec_id=sid, quantity=qty)
