@@ -12,8 +12,6 @@ export interface BookingLetterItem {
 
 export interface BookingLetterData {
   shopName?: string | null
-  shopPhone?: string | null
-  shopAddress?: string | null
   wechat: string
   adultCount: number
   childCount: number
@@ -31,8 +29,8 @@ const PAD = 40
 const MARGIN = 56
 // 卡片上下内边距（内容较少时卡片仍保持四边等距，内容垂直居中）
 const CARD_PAD_Y = 24
-// 背景图中「照片」与「地图」的分界线：新底图实测在 750/1106 处
-const PHOTO_RATIO = 750 / 1106
+// 背景图中「照片」与「地图」的分界线：新底图实测在 938/1328 处
+const PHOTO_RATIO = 938 / 1328
 const FONT_FAMILY = '"PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif'
 
 const F_SHOP = 19
@@ -41,8 +39,7 @@ const F_LABEL = 20
 const F_VALUE = 23
 const F_SECTION = 22
 const F_ITEM = 23
-const F_FOOT = 19
-const F_TIP = 16
+const F_TIP = 18
 
 function money(fen: number): string {
   const s = (Math.abs(fen) / 100).toFixed(2)
@@ -94,15 +91,6 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number
   return lines
 }
 
-// 电话分段美观：11 位手机号写成 176 2148 5829，其他（固话等）原样返回
-function formatPhone(phone: string): string {
-  const digits = phone.replace(/\D/g, '')
-  if (digits.length === 11 && digits.startsWith('1')) {
-    return `${digits.slice(0, 3)} ${digits.slice(3, 7)} ${digits.slice(7)}`
-  }
-  return phone
-}
-
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image()
@@ -149,21 +137,25 @@ export async function renderBookingLetter(data: BookingLetterData): Promise<stri
   infoRows.push(['日期', data.dateText])
   infoRows.push(['时间', data.timeText])
 
-  // 底部文字折行测量
+  // 底部说明（固定文案）：存包与签到提示 + 到店地址、驾车、地铁路线
   const measure = document.createElement('canvas').getContext('2d')!
-  const footerLines: string[] = []
-  if (data.shopPhone) footerLines.push(`联系电话：${formatPhone(data.shopPhone)}`)
-  if (data.shopAddress) {
-    measure.font = `400 ${F_FOOT}px ${FONT_FAMILY}`
-    footerLines.push(...wrapLines(measure, `店铺地址：${data.shopAddress}`, innerW - 16))
-  }
-  const tipText = '温馨提示：如需取消或改期，请提前联系我们。'
   measure.font = `400 ${F_TIP}px ${FONT_FAMILY}`
-  const tipLines = wrapLines(measure, tipText, innerW - 16)
-  const hasFooter = footerLines.length > 0
+  const tipLines = wrapLines(
+    measure,
+    '不带上船的物品可暂存在店铺内，随后去签到点完成签到。超15分钟未签到，器材将放给现场排队的散客，请提前签到。',
+    innerW - 16,
+  )
+  const routeLines = [
+    '店铺地址：杨浦区国浩路179弄14号1楼（长海医院健康管理中心门口）',
+    '驾车：定位店铺位置，闸口外可看见地下停车场入口（7元/小时停车费）',
+    '地铁：10号线国帆路2号口出，步行导航约15分钟到达',
+  ].flatMap((text) => wrapLines(measure, text, innerW - 16))
+  const FOOTER_LINE_H = 24
+  const FOOTER_GAP = 12
+  const footerH =
+    34 + tipLines.length * FOOTER_LINE_H + FOOTER_GAP + routeLines.length * FOOTER_LINE_H
 
   // 内容总高度（与下方绘制步长严格一致）
-  const footerH = hasFooter ? 34 + footerLines.length * 32 + tipLines.length * 24 : 0
   const contentHeight =
     (data.shopName ? 34 : 0) +
     78 + // 标题 + 下划线
@@ -171,7 +163,8 @@ export async function renderBookingLetter(data: BookingLetterData): Promise<stri
     20 +
     34 + // 「预订项目」
     data.items.length * 56 +
-    (hasFooter ? 20 + footerH : 0)
+    20 +
+    footerH
 
   // 卡片四边与照片边缘等距：左右为 MARGIN，上下也取 MARGIN；
   // 内容更多时卡片向下扩展，但始终不越过照片区底部（不遮挡地图）
@@ -280,27 +273,24 @@ export async function renderBookingLetter(data: BookingLetterData): Promise<stri
     ctx.stroke()
   }
 
-  // 门店信息与提示
-  if (hasFooter) {
-    y += 20
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.6)'
-    roundRect(ctx, cardX + PAD - 10, y, innerW + 20, footerH, 12)
-    ctx.fill()
+  // 底部说明：存包/签到提示 + 到店路线
+  y += 20
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.6)'
+  roundRect(ctx, cardX + PAD - 10, y, innerW + 20, footerH, 12)
+  ctx.fill()
 
-    let fy = y + 22
-    ctx.textAlign = 'left'
-    for (let i = 0; i < footerLines.length; i += 1) {
-      ctx.fillStyle = '#4d4d4d'
-      ctx.font = `400 ${F_FOOT}px ${FONT_FAMILY}`
-      ctx.fillText(footerLines[i], cardX + PAD, fy + 12)
-      fy += 32
-    }
-    ctx.fillStyle = '#6f6f6f'
-    ctx.font = `400 ${F_TIP}px ${FONT_FAMILY}`
-    for (const line of tipLines) {
-      ctx.fillText(line, cardX + PAD, fy + 12)
-      fy += 24
-    }
+  let fy = y + 22
+  ctx.textAlign = 'left'
+  ctx.fillStyle = '#4d4d4d'
+  ctx.font = `400 ${F_TIP}px ${FONT_FAMILY}`
+  for (const line of tipLines) {
+    ctx.fillText(line, cardX + PAD, fy + 12)
+    fy += FOOTER_LINE_H
+  }
+  fy += FOOTER_GAP
+  for (const line of routeLines) {
+    ctx.fillText(line, cardX + PAD, fy + 12)
+    fy += FOOTER_LINE_H
   }
 
   return canvas.toDataURL('image/png')

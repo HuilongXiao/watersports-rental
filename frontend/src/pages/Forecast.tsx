@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { App, Button, Card, DatePicker, Space, Spin } from 'antd'
 import { LeftOutlined, RightOutlined } from '@ant-design/icons'
@@ -239,21 +239,62 @@ function ForecastChart({
   // 占用条封顶：库存总量对应行宽的 94%，右侧 6% 显示可用/超出数量
   const BAR_RATIO = 0.94
 
-  // 后端只返回有订单覆盖的时间段；行数不足时向后补空行（无占用），把卡片填满
-  const rows = Math.max(slots.length, displayRows ?? 0)
+  // 后端只返回有订单覆盖的时间段；行数不足时向后补空行（无占用），把卡片填满。
+  // 今天：时间轴补齐到当前时间之后再保留一屏；更早的时段保留在列表顶部供回看。
+  // 若一天剩余时段不足一屏，初始滚动会让顶部略微早于当前时间，保证底部不留空。
+  const isToday = dateStr === dayjs().format('YYYY-MM-DD')
+  const now = dayjs()
+  const currentSlot = now.minute(now.minute() < 30 ? 0 : 30).format('HH:mm')
+  const viewportRows = displayRows ?? CHART_HEIGHT / ROW_HEIGHT
+  const chartHeight = viewportRows * ROW_HEIGHT
+
   const paddedSlots = [...slots]
-  if (rows > slots.length) {
-    const lastSlot = slots.length
-      ? dayjs(`${dateStr} ${slots[slots.length - 1]}`, 'YYYY-MM-DD HH:mm')
-      : dayjs(dateStr).hour(8).minute(0)
-    for (let i = slots.length; i < rows; i += 1) {
-      paddedSlots.push(lastSlot.add((i - slots.length + 1) * 30, 'minute').format('HH:mm'))
+  if (isToday && paddedSlots.length) {
+    const last = dayjs(`${dateStr} ${paddedSlots[paddedSlots.length - 1]}`, 'YYYY-MM-DD HH:mm')
+    const current = dayjs(`${dateStr} ${currentSlot}`, 'YYYY-MM-DD HH:mm')
+    // 末行最多补到当天 23:30，避免出现次日时间
+    const limit = dayjs(`${dateStr} 23:30`, 'YYYY-MM-DD HH:mm')
+    let cursor = last
+    let target = (current.isAfter(last) ? current : last).add((viewportRows - 1) * 30, 'minute')
+    if (target.isAfter(limit)) target = limit
+    while (cursor.isBefore(target)) {
+      cursor = cursor.add(30, 'minute')
+      paddedSlots.push(cursor.format('HH:mm'))
     }
   }
-  const chartHeight = displayRows ? rows * ROW_HEIGHT : CHART_HEIGHT
+
+  const rows = Math.max(paddedSlots.length, displayRows ?? 0)
+  if (rows > paddedSlots.length) {
+    const baseLen = paddedSlots.length
+    const lastSlot = baseLen
+      ? dayjs(`${dateStr} ${paddedSlots[baseLen - 1]}`, 'YYYY-MM-DD HH:mm')
+      : dayjs(dateStr).hour(8).minute(0)
+    for (let i = baseLen; i < rows; i += 1) {
+      paddedSlots.push(lastSlot.add((i - baseLen + 1) * 30, 'minute').format('HH:mm'))
+    }
+  }
+
+  // 今天：默认把当前时间所在的半小时槽滚到最上方，更早的时段向上拖动滚动条查看。
+  // 若当前时间之后不足一屏（一天剩余时段不够），顶部往前让出一部分，
+  // 保证可视区域底部始终被时间条填满，不留下空白。
+  const currentIdx = isToday ? paddedSlots.indexOf(currentSlot) : -1
+  const scrollRow =
+    currentIdx > 0 ? Math.max(0, Math.min(currentIdx, paddedSlots.length - viewportRows)) : -1
+
+  const chartRef = useRef<HTMLDivElement>(null)
+  const scrolledKeyRef = useRef('')
+  useLayoutEffect(() => {
+    if (!isToday) return
+    const el = chartRef.current
+    const key = `${dateStr} ${currentSlot}`
+    if (!el || scrolledKeyRef.current === key) return
+    scrolledKeyRef.current = key
+    if (scrollRow >= 0) el.scrollTop = scrollRow * ROW_HEIGHT
+  }, [isToday, dateStr, currentSlot, scrollRow])
 
   return (
     <div
+      ref={chartRef}
       data-forecast-chart
       style={{
         border: '1px solid #f0f0f0',

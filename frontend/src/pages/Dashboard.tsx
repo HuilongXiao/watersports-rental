@@ -160,7 +160,7 @@ export default function Dashboard() {
             }
           >
             <ForecastPanel
-              dateStr={data?.today ?? new Date().toISOString().slice(0, 10)}
+              dateStr={data?.today ?? dayjs().format('YYYY-MM-DD')}
               displayRows={chartRows}
             />
           </Card>

@@ -639,8 +639,6 @@ export default function OrderDetail({
 
       const url = await renderBookingLetter({
         shopName: settings.shop_name,
-        shopPhone: settings.shop_phone,
-        shopAddress: settings.shop_address,
         wechat: freshOrder.customer_wechat_nickname ?? '—',
         adultCount: freshOrder.adult_count,
         childCount: freshOrder.child_count,
