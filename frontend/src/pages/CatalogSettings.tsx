@@ -57,8 +57,8 @@ import Groups from './Groups'
 import IpBlocks from './IpBlocks'
 
 // 系统版本与发布日期：随版本发布手动同步（与 CHANGELOG 的版本标题对应）
-const APP_VERSION = '1.2.8'
-const APP_RELEASE_DATE = '2026-12-03'
+const APP_VERSION = '1.2.9'
+const APP_RELEASE_DATE = '2026-12-08'
 
 interface SettingsTabDef {
   key: string
