@@ -688,7 +688,6 @@ function EquipmentTab({
                     },
                   }),
                 ]}
-                extra="该器材每单位最多乘坐的成人数。"
               >
                 <InputNumber
                   min={1}
