@@ -237,30 +237,51 @@ export default function DailySummary({
           marginBottom: isMobile ? 16 : 0,
         }}
       >
-        <Space style={{ marginBottom: 16 }}>
-          <Button
-            icon={<LeftOutlined />}
-            onClick={() => setDate(date.subtract(1, 'day'))}
-          />
-          <DatePicker
-            value={date}
-            onChange={(v) => v && setDate(v)}
-            allowClear={false}
-            // 手机版：输入框只读，点击仅弹出日历，避免弹出系统键盘
-            inputReadOnly={isMobile}
-            // 宽度仅够容纳 2026-11-23 + 日历图标，不留多余空白
-            style={{ width: 122 }}
-          />
-          <Button
-            icon={<RightOutlined />}
-            onClick={() => setDate(date.add(1, 'day'))}
-          />
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: 8,
+            marginBottom: 16,
+          }}
+        >
+          {/* 日期控件不参与压缩，避免窄屏下日期被右侧文字挤掉 */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+            <Button
+              icon={<LeftOutlined />}
+              onClick={() => setDate(date.subtract(1, 'day'))}
+            />
+            <DatePicker
+              value={date}
+              onChange={(v) => v && setDate(v)}
+              allowClear={false}
+              // 手机版：输入框只读，点击仅弹出日历，避免弹出系统键盘
+              inputReadOnly={isMobile}
+              // 宽度仅够容纳 2026-11-23 + 日历图标，不留多余空白
+              style={{ width: 122 }}
+            />
+            <Button
+              icon={<RightOutlined />}
+              onClick={() => setDate(date.add(1, 'day'))}
+            />
+          </div>
           {summary && (
-            <span style={{ color: '#999', fontSize: 12 }}>
+            <span
+              style={{
+                color: '#999',
+                fontSize: 12,
+                lineHeight: 1.4,
+                // 与日期控件同排、按剩余宽度压缩；换行时两行长度尽量均衡，占用更小宽度
+                flex: '1 1 0',
+                minWidth: 0,
+                textWrap: 'balance',
+              }}
+            >
               {summary.is_future ? '预订订单预估' : '已完成/进行中订单'} · 共 {summary.order_count} 单
             </span>
           )}
-        </Space>
+        </div>
 
         <Spin spinning={loading}>
           {summary ? (
