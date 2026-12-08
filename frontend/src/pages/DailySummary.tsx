@@ -258,8 +258,8 @@ export default function DailySummary({
               allowClear={false}
               // 手机版：输入框只读，点击仅弹出日历，避免弹出系统键盘
               inputReadOnly={isMobile}
-              // 宽度仅够容纳 2026-11-23 + 日历图标，不留多余空白
-              style={{ width: 122 }}
+              // 宽度仅够容纳 2026-11-23 + 日历图标；iOS Safari 字体更宽，手机端加宽避免末位日期被裁切
+              style={{ width: isMobile ? 136 : 122, flexShrink: 0 }}
             />
             <Button
               icon={<RightOutlined />}
