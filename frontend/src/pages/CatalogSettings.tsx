@@ -319,8 +319,11 @@ function EquipmentTab({
     business_name?: string | null
     price: number
     capacity: number | null
+    max_adults: number | null
     quantity: number
   }>()
+  // 座位数决定「最大成人数」的上限
+  const specCapacity = Form.useWatch('capacity', specForm)
   // 启用状态与器材编号开关都用独立 state 控制，避免与表单绑定冲突
   const [specActive, setSpecActive] = useState(true)
   const [numberingRequired, setNumberingRequired] = useState(true)
@@ -361,6 +364,10 @@ function EquipmentTab({
         business_name: spec.business_name ?? undefined,
         price: spec.price / 100,
         capacity: spec.capacity,
+        // 旧数据未设置时按原规则回填：每单位最多 2 名成人且不超过座位数
+        max_adults:
+          spec.max_adults ??
+          (spec.capacity != null ? Math.min(2, spec.capacity) : undefined),
         quantity: total,
       })
       setSpecActive(spec.is_active)
@@ -390,6 +397,7 @@ function EquipmentTab({
       business_name: values.business_name?.trim() || null,
       price: yuanToFen(values.price),
       capacity: values.capacity === undefined ? null : values.capacity,
+      max_adults: values.max_adults ?? null,
     }
     try {
       if (editingSpec) {
@@ -630,7 +638,7 @@ function EquipmentTab({
             <Input placeholder="如：休闲皮划艇" maxLength={128} />
           </Form.Item>
           <Row gutter={12}>
-            <Col span={12}>
+            <Col span={8}>
               <Form.Item
                 label="售价"
                 name="price"
@@ -644,7 +652,7 @@ function EquipmentTab({
                 />
               </Form.Item>
             </Col>
-            <Col span={12}>
+            <Col span={8}>
               <Form.Item
                 label="座位数"
                 name="capacity"
@@ -652,6 +660,40 @@ function EquipmentTab({
               >
                 <InputNumber
                   min={1}
+                  precision={0}
+                  inputMode="tel"
+                  style={{ width: '100%' }}
+                  placeholder="如：2"
+                />
+              </Form.Item>
+            </Col>
+            <Col span={8}>
+              <Form.Item
+                label="最大成人数"
+                name="max_adults"
+                dependencies={['capacity']}
+                rules={[
+                  { required: true, message: '请输入最大成人数' },
+                  ({ getFieldValue }) => ({
+                    validator(_, value: number | null | undefined) {
+                      if (value == null) return Promise.resolve()
+                      if (!Number.isInteger(value) || value < 1) {
+                        return Promise.reject(new Error('最小为 1'))
+                      }
+                      const capacity = getFieldValue('capacity')
+                      if (typeof capacity === 'number' && value > capacity) {
+                        return Promise.reject(new Error('不能超过座位数'))
+                      }
+                      return Promise.resolve()
+                    },
+                  }),
+                ]}
+                extra="该器材每单位最多乘坐的成人数。"
+              >
+                <InputNumber
+                  min={1}
+                  max={typeof specCapacity === 'number' ? specCapacity : undefined}
+                  precision={0}
                   inputMode="tel"
                   style={{ width: '100%' }}
                   placeholder="如：2"

@@ -28,6 +28,8 @@ class EquipmentSpecInput(BaseModel):
     business_name: str | None = Field(default=None, max_length=128)
     price: int = Field(ge=0)
     capacity: int | None = Field(default=None, ge=1)
+    # 每单位器材最多可乘坐的成人数：1 ≤ max_adults ≤ capacity
+    max_adults: int | None = Field(default=None, ge=1)
     is_active: bool = True
     # 新建规格时直接写入库存总量（0 表示暂未投入）
     quantity: int = Field(default=0, ge=0)
@@ -45,6 +47,8 @@ class EquipmentSpecUpdate(BaseModel):
     # Use an explicit sentinel so that PATCH can set capacity to NULL (paddleboard).
     capacity: int | None = Field(default=None, ge=1)
     clear_capacity: bool = False
+    # 每单位器材最多可乘坐的成人数：1 ≤ max_adults ≤ capacity
+    max_adults: int | None = Field(default=None, ge=1)
     is_active: bool | None = None
     boat_numbering_required: bool | None = None
     show_in_usage: bool | None = None
@@ -133,6 +137,7 @@ def create_equipment_spec(
         payload.capacity, payload.is_active, payload.quantity,
         payload.boat_numbering_required, payload.show_in_usage,
         payload.business_name,
+        max_adults=payload.max_adults,
     )
     return catalog_service.list_catalog(db, user, active_group_id)
 
@@ -163,6 +168,10 @@ def update_equipment_spec(
         # 未传该字段表示不改动；显式传 null/空串表示清空
         business_name=payload.business_name
         if "business_name" in payload.model_fields_set
+        else _UNSET,
+        # 未传该字段表示不改动
+        max_adults=payload.max_adults
+        if "max_adults" in payload.model_fields_set
         else _UNSET,
     )
     return catalog_service.list_catalog(db, user, active_group_id)

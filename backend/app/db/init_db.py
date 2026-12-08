@@ -42,6 +42,7 @@ _ADDITIVE_COLUMNS = [
     ("settings", "shop_longitude", "FLOAT"),
     ("equipment_specs", "sort_order", "INTEGER NOT NULL DEFAULT 0"),
     ("equipment_specs", "business_name", "VARCHAR(128)"),
+    ("equipment_specs", "max_adults", "INTEGER"),
     ("orders", "is_walk_in", "BOOLEAN NOT NULL DEFAULT 0"),
     ("orders", "note_popup", "BOOLEAN NOT NULL DEFAULT 0"),
     ("orders", "payment_method_code", "VARCHAR(32)"),
@@ -277,6 +278,7 @@ def initialize_database() -> None:
         _rename_columns(bind)
         added = _ensure_additive_columns(bind)
         _carry_over_auto_export_flags(bind, added)
+        _backfill_max_adults(bind, added)
     _migrate_customers_identity_constraint()
     _migrate_customers_unique_scope()
     _migrate_orders_status_constraint()
@@ -284,6 +286,20 @@ def initialize_database() -> None:
     _migrate_settings_legacy_auto_export_column()
     _migrate_payment_methods_group_scope()
     _migrate_boat_numbers_unique_scope()
+
+
+def _backfill_max_adults(bind, added: set[str]) -> None:
+    """新增 max_adults 列时按旧规则回填：每单位最多 2 名成人，且不超过座位数。
+
+    座位数为空的桨板类保持 NULL（旧规则对其不限制成人数量）。
+    """
+    if "equipment_specs.max_adults" not in added:
+        return
+    bind.exec_driver_sql(
+        "UPDATE equipment_specs SET max_adults = "
+        "CASE WHEN capacity IS NULL THEN NULL ELSE MIN(2, capacity) END "
+        "WHERE max_adults IS NULL"
+    )
 
 
 def _migrate_orders_status_constraint() -> None:

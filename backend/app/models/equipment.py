@@ -55,6 +55,8 @@ class EquipmentSpec(Base):
     business_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
     price: Mapped[int] = mapped_column(Integer, nullable=False)
     capacity: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # 每单位器材最多可乘坐的成人数（1 ≤ max_adults ≤ capacity）
+    max_adults: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # 操作员自定义的展示顺序（创建订单下拉、预测页等均遵照此顺序）
     sort_order: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
@@ -77,6 +79,13 @@ class EquipmentSpec(Base):
         UniqueConstraint("group_id", "equipment_type_id", "name", name="uq_equipment_specs_group_type_name"),
         CheckConstraint("price >= 0", name="ck_equipment_specs_price_non_negative"),
         CheckConstraint("capacity IS NULL OR capacity >= 1", name="ck_equipment_specs_capacity"),
+        CheckConstraint(
+            "max_adults IS NULL OR max_adults >= 1", name="ck_equipment_specs_max_adults"
+        ),
+        CheckConstraint(
+            "max_adults IS NULL OR capacity IS NULL OR max_adults <= capacity",
+            name="ck_equipment_specs_max_adults_capacity",
+        ),
     )
 
 

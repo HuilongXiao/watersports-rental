@@ -115,6 +115,7 @@ def list_catalog(db: Session, user: User, active_group_id: str | None = None) ->
                 "business_name": s.business_name,
                 "price": s.price,
                 "capacity": s.capacity,
+                "max_adults": s.max_adults,
                 "sort_order": s.sort_order,
                 "is_active": s.is_active,
                 "boat_numbering_required": s.boat_numbering_required,
@@ -237,14 +238,26 @@ def _validate_price(price: int) -> None:
         raise HTTPException(status_code=422, detail="价格不能为负")
 
 
+def _validate_max_adults(capacity: int | None, max_adults: int | None) -> None:
+    """最大成人数为纯数字：至少 1，且不能超过座位数（座位数为空时不限制上限）。"""
+    if max_adults is None:
+        return
+    if max_adults < 1:
+        raise HTTPException(status_code=422, detail="最大成人数至少为 1")
+    if capacity is not None and max_adults > capacity:
+        raise HTTPException(status_code=422, detail="最大成人数不能超过座位数")
+
+
 def create_equipment_spec(
     db: Session, user: User, equipment_type_id: str, name: str,
     price: int, capacity: int | None, is_active: bool, quantity: int = 0,
     boat_numbering_required: bool = True,
     show_in_usage: bool = True,
     business_name: str | None = None,
+    max_adults: int | None = None,
 ) -> EquipmentSpec:
     _validate_price(price)
+    _validate_max_adults(capacity, max_adults)
     type_row = db.get(EquipmentType, equipment_type_id)
     if not type_row:
         raise HTTPException(status_code=404, detail="设备大类不存在")
@@ -271,6 +284,7 @@ def create_equipment_spec(
         business_name=(business_name.strip() or None) if business_name else None,
         price=price,
         capacity=capacity,
+        max_adults=max_adults,
         sort_order=next_order,
         is_active=is_active,
         boat_numbering_required=boat_numbering_required,
@@ -297,6 +311,7 @@ def update_equipment_spec(
     boat_numbering_required: bool | None = None,
     show_in_usage: bool | None = None,
     business_name=_UNSET,
+    max_adults=_UNSET,
 ) -> EquipmentSpec:
     item = db.get(EquipmentSpec, spec_id)
     if not item:
@@ -340,8 +355,14 @@ def update_equipment_spec(
     if equipment_type_id is not None:
         item.equipment_type_id = new_type_id
     # capacity is nullable (paddleboard); only touch it when explicitly provided.
+    new_capacity = item.capacity if capacity is _UNSET else capacity
+    new_max_adults = item.max_adults if max_adults is _UNSET else max_adults
+    # 座位数或最大成人数任一变化都要满足 1 ≤ max_adults ≤ capacity
+    _validate_max_adults(new_capacity, new_max_adults)
     if capacity is not _UNSET:
         item.capacity = capacity
+    if max_adults is not _UNSET:
+        item.max_adults = max_adults
     if is_active is not None:
         item.is_active = is_active
     # 关闭编号前需确认该器材没有正在使用的船只，并清空已编好的编号（编号全局唯一，可被复用）

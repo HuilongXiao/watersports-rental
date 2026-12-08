@@ -77,8 +77,9 @@ def validate_people_capacity(
 
     Paddleboard-style specs have capacity=NULL and impose no extra rule.
     When multiple specs are present, total capacity is the sum of all seat
-    counts weighted by each spec's quantity. Each spec allows at most 2 adults
-    per unit (so a 1-seat boat allows 1 adult, a 2-seat boat allows 2 adults).
+    counts weighted by each spec's quantity. Each spec allows at most
+    `max_adults` adults per unit (falling back to 2 when unset), capped by its
+    seat count.
     """
     total = adult_count + child_count
     if total < 1:
@@ -87,7 +88,10 @@ def validate_people_capacity(
     if not seated:
         return
     total_seats = sum(s.capacity * q for s, q in seated)
-    max_adults = sum(min(2, s.capacity) * q for s, q in seated)
+    max_adults = sum(
+        (s.max_adults if s.max_adults is not None else min(2, s.capacity)) * q
+        for s, q in seated
+    )
     if total > total_seats:
         raise HTTPException(status_code=422, detail=f"总人数不能超过设备承载人数 {total_seats} 人")
     if adult_count < 1:

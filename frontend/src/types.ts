@@ -97,6 +97,8 @@ export interface EquipmentSpec {
   business_name: string | null
   price: number
   capacity: number | null
+  // 每单位器材最多可乘坐的成人数（1 ≤ max_adults ≤ capacity）
+  max_adults: number | null
   sort_order: number
   is_active: boolean
   // 是否需要为该器材逐件编号（关闭后不参与船只调配）

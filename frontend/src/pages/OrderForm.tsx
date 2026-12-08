@@ -331,12 +331,20 @@ export default function OrderForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id])
 
-  const priceMap = new Map<string, { price: number; name: string; capacity: number | null }>()
+  const priceMap = new Map<
+    string,
+    { price: number; name: string; capacity: number | null; maxAdults: number | null }
+  >()
   catalog?.equipment.forEach((s) =>
-    priceMap.set(s.id, { price: s.price, name: s.name, capacity: s.capacity }),
+    priceMap.set(s.id, {
+      price: s.price,
+      name: s.name,
+      capacity: s.capacity,
+      maxAdults: s.max_adults,
+    }),
   )
   catalog?.sale_items.forEach((s) =>
-    priceMap.set(s.id, { price: s.price, name: s.name, capacity: null }),
+    priceMap.set(s.id, { price: s.price, name: s.name, capacity: null, maxAdults: null }),
   )
 
   // 发票销售项目：同一订单最多一个，选中后所有器材/售卖项目单价上浮对应税率
@@ -558,23 +566,29 @@ export default function OrderForm({
   }
 
   // 人数容量预检：规则必须与后端 order_service.validate_people_capacity 完全一致
-  // （总人数 ≤ 总座位；每单位器材最多 2 名成人；capacity 为 NULL 的桨板类不限制）。
+  // （总人数 ≤ 总座位；每单位器材最多「最大成人数」名成人，未设置时按 2 名；
+  //   capacity 为 NULL 的桨板类不限制）。
   // 在发起重复单/库存预检之前即时提示，避免用户走完「库存超售」确认弹窗后，
   // 才在真正保存时被后端 422 拦下，体感上像“超售也不能下单”。
   const peopleCapacityError = (): string | null => {
     const adults = adultCount
     const children = childCount
     if (adults + children < 1) return null // 已由 buildOrderBody 的“至少 1 人”提示覆盖
-    const seated: { cap: number; qty: number }[] = []
+    const seated: { cap: number; adultsPerUnit: number; qty: number }[] = []
     for (const it of items) {
       if (it.kind !== 'equipment' || !it.item_id) continue
-      const cap = priceMap.get(it.item_id)?.capacity
+      const meta = priceMap.get(it.item_id)
+      const cap = meta?.capacity
       if (cap == null) continue // 桨板类 capacity=NULL，不施加人数规则
-      seated.push({ cap, qty: it.quantity })
+      seated.push({
+        cap,
+        adultsPerUnit: meta?.maxAdults ?? Math.min(2, cap),
+        qty: it.quantity,
+      })
     }
     if (seated.length === 0) return null
     const totalSeats = seated.reduce((sum, x) => sum + x.cap * x.qty, 0)
-    const maxAdults = seated.reduce((sum, x) => sum + Math.min(2, x.cap) * x.qty, 0)
+    const maxAdults = seated.reduce((sum, x) => sum + x.adultsPerUnit * x.qty, 0)
     if (adults + children > totalSeats) {
       return `总人数不能超过设备承载人数 ${totalSeats} 人`
     }
