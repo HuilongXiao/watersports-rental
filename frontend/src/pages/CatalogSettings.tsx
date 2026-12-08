@@ -2190,6 +2190,8 @@ function ExportTab() {
             value={range}
             onChange={(value) => setRange(value as [Dayjs, Dayjs] | null)}
             allowClear
+            // 全局统一：日期选择器显示两位数年份（26-12-08）
+            format="YY-MM-DD"
             // 手机版：只弹出日历，不唤起系统键盘
             inputReadOnly={isMobile}
             style={{ flex: '1 1 auto', minWidth: 0, maxWidth: 320 }}

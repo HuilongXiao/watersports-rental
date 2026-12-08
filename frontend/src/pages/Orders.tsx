@@ -1052,6 +1052,8 @@ export default function Orders() {
           value={draftDay}
           onChange={(value) => setDraftDay(value)}
           allowClear
+          // 全局统一：日期选择器显示两位数年份（26-12-08）
+          format="YY-MM-DD"
           // 手机版：输入框只读，点击仅弹出日历，避免弹出系统键盘
           inputReadOnly={isMobile}
           style={{ width: '100%' }}
