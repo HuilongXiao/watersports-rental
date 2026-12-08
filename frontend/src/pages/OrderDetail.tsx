@@ -1248,7 +1248,10 @@ export default function OrderDetail({
                       )
                       if (result === 'unsupported') {
                         message.info('当前浏览器不支持直接转发，请长按图片保存后发送')
+                        return
                       }
+                      // 已选择其他应用完成转发（或保存）后，关闭确认书，回到订单详情
+                      if (result === 'ok') setLetterOpen(false)
                     }}
                   >
                     转发
