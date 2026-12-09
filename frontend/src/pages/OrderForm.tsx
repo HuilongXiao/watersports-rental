@@ -1010,6 +1010,8 @@ export default function OrderForm({
             title: '单价',
             width: 80,
             align: 'right' as const,
+            // 金额始终单行显示；列宽由表格按内容自动扩展
+            onCell: () => ({ style: { whiteSpace: 'nowrap' as const } }),
             render: (_: unknown, record: DraftItem) =>
               record.kind === 'invoice'
                 ? '—'
@@ -1070,6 +1072,8 @@ export default function OrderForm({
             title: '小计',
             width: 80,
             align: 'right' as const,
+            // 金额始终单行显示；列宽由表格按内容自动扩展
+            onCell: () => ({ style: { whiteSpace: 'nowrap' as const } }),
             render: (_: unknown, record: DraftItem) =>
               record.kind === 'invoice'
                 ? '—'
@@ -1391,7 +1395,7 @@ export default function OrderForm({
           <Form.Item label="开始日期" style={embedded ? { order: 1 } : undefined}>
             <Space.Compact style={{ width: '100%' }}>
               <Button
-                style={{ width: isMobile ? 28 : 40 }}
+                style={{ width: isMobile ? 28 : 40, height: 32 }}
                 disabled={isInProgress}
                 onClick={() => setStartAt(startAt.subtract(1, 'day'))}
               >
@@ -1406,13 +1410,14 @@ export default function OrderForm({
                 }}
                 allowClear={false}
                 disabled={isInProgress}
-                // 日期显示：手机版两位数年份，桌面版完整年份
-                format={isMobile ? 'YY-MM-DD' : 'YYYY-MM-DD'}
+                // 手机版只显示月-日并隐藏日历图标（点击日期区域仍会打开日历）；桌面版显示完整年份
+                format={isMobile ? 'MM-DD' : 'YYYY-MM-DD'}
+                suffixIcon={isMobile ? null : undefined}
                 // 手机版：只弹出日历，不唤起系统键盘
                 inputReadOnly={isMobile}
-                style={{ flex: 1, minWidth: 0 }}
+                style={{ flex: 1, minWidth: 0, height: 32 }}
               />
-              <Button style={{ width: isMobile ? 28 : 40 }} disabled={isInProgress} onClick={() => setStartAt(startAt.add(1, 'day'))}>
+              <Button style={{ width: isMobile ? 28 : 40, height: 32 }} disabled={isInProgress} onClick={() => setStartAt(startAt.add(1, 'day'))}>
                 +
               </Button>
             </Space.Compact>
