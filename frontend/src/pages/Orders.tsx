@@ -766,15 +766,21 @@ export default function Orders() {
     return Math.max(96, 32 + textWidth)
   }, [isMobile, orders, inProgressOrders])
 
+  // 时间列宽度：筛选状态下单元格需同时容纳「状态标签 + 日期 + 时间」，
+  // 桌面端加宽到能一行显示（宽度不足时仍允许整体换行）
+  const timeColWidth = isMobile ? 92 : filtersActive ? 168 : 140
+
   // 列定义按栏位参数化：预订栏显示日期切换表头，进行中栏显示签到时间
   const buildColumns = (paneStatus: OrderStatus | ''): ColumnsType<OrderRow> => [
     {
       title: '客户',
       // 表头居中，内容仍靠左
       onHeaderCell: () => ({ style: { textAlign: 'center' as const } }),
-      // 桌面端：中间「日期」列固定 140px、「项目」列固定最小可用宽度，
+      // 桌面端：中间「日期」列固定宽度、「项目」列固定最小可用宽度，
       // 宽度不足时只压缩客户列，日期与项目内容不换行
-      width: isMobile ? undefined : `calc(100% - 140px - ${projectColWidth}px)`,
+      width: isMobile
+        ? undefined
+        : `calc(100% - ${timeColWidth}px - ${projectColWidth}px)`,
       render: (_, record) => {
         // 时间分隔行：colSpan 铺满整行，只在本列渲染
         if (record.__divider) {
@@ -822,8 +828,8 @@ export default function Orders() {
             : '开始时间',
       dataIndex: 'start_at',
       align: 'center',
-      // 桌面端固定宽度（放得下「− 日期 +」且不换行），优先于两侧列
-      width: isMobile ? 92 : 140,
+      // 桌面端固定宽度（筛选时加宽以一行放下「状态 + 日期 + 时间」），优先于两侧列
+      width: timeColWidth,
       onHeaderCell: () => ({ style: { whiteSpace: 'nowrap' as const } }),
       render: (value: string, record) => {
         // 时间分隔行已由首列铺满，本列不再渲染
