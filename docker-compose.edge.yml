@@ -1,0 +1,29 @@
+# nginx 独立 Stack：只负责 HTTPS 终止与反向代理
+# 与项目 Stack 通过外部网络 proxy 通信（需先创建：docker network create proxy）
+#
+# 使用方式（Portainer → Stacks → Add stack → Web editor 粘贴本文件）：
+#   - 配置目录挂载，避免单文件挂载在 sed/替换后不刷新
+#   - 宿主机目录：/home/ubuntu/docker/watersports-rental/nginx-conf/default.conf
+#     （即仓库根目录 nginx.conf 的内容）
+services:
+  edge:
+    # 与现有服务器镜像保持一致，避免需要从 Docker Hub 重新拉取
+    image: nginx:alpine
+    container_name: watersports-rental-nginx
+    restart: always
+    pull_policy: if_not_present
+    ports:
+      - "80:80"
+      - "443:443"
+    extra_hosts:
+      # 供 portainer.wsmanager.cn 反代宿主机上的 Portainer
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - /home/ubuntu/docker/watersports-rental/nginx-conf:/etc/nginx/conf.d:ro
+      - /home/ubuntu/docker/watersports-rental/certs:/etc/nginx/certs:ro
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true
