@@ -29,14 +29,19 @@ services:
       - /home/ubuntu/docker/watersports-rental/exports:/app/exports
 
   nginx:
-    image: nginx:alpine
+    # 固定版本，避免每次 Stack 更新都重新拉取并重建
+    image: nginx:1.27-alpine
     container_name: watersports-rental-nginx
     restart: always
+    pull_policy: if_not_present
     depends_on:
       - app
     ports:
       - "80:80"
       - "443:443"
+    extra_hosts:
+      # 供 portainer.wsmanager.cn 反代宿主机上的 Portainer
+      - "host.docker.internal:host-gateway"
     volumes:
       - /home/ubuntu/docker/watersports-rental/nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - /home/ubuntu/docker/watersports-rental/certs:/etc/nginx/certs:ro
