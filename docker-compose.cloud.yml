@@ -1,5 +1,6 @@
-# 腾讯云生产环境（Ubuntu）：nginx(HTTPS) + FastAPI 单容器后端
+# 腾讯云生产环境（Ubuntu）：FastAPI 单容器后端
 # FastAPI 同时提供 API 和已编译的前端静态文件，容器内部监听 8000，仅在内网暴露。
+# HTTPS 终止与反向代理由独立的 edge 项目负责（见 docker-compose.edge.yml）。
 #
 # 使用方式（在仓库根目录）：
 #   docker compose -f docker-compose.cloud.yml up -d --build
@@ -14,7 +15,7 @@ services:
       args:
         NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmmirror.com}
         PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}
-    image: watersports-rental:1.2.12
+    image: watersports-rental:1.2.14
     container_name: watersports-rental
     restart: always
     expose:
