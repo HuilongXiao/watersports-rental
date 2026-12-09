@@ -1496,11 +1496,6 @@ export default function OrderForm({
             </Space.Compact>
           </Form.Item>
         </div>
-        {editing && (
-          <p style={{ color: '#999', marginTop: -4 }}>
-            结束时间：{startAt.add(2, 'hour').format('YYYY-MM-DD HH:mm')}
-          </p>
-        )}
       </Form>
 
       <Divider>订单项目</Divider>
