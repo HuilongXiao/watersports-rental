@@ -954,6 +954,15 @@ def complete_order(
             if now <= order.check_in_at:
                 raise HTTPException(status_code=409, detail="完成时间必须晚于签到时间")
 
+    # 完成历史日期（非当天）的订单时，完成时间记为开始时间 + 2 小时，
+    # 而不是操作当下的时间，避免补录旧订单时出现明显不合理的完成时刻。
+    completed_at = now
+    if order.complete_at is None and order_date < today_date:
+        completed_at = order.start_at + timedelta(hours=2)
+        # 若该订单签到时间晚于「开始 + 2 小时」，完成时间仍需晚于签到时间
+        if order.check_in_at is not None and completed_at <= order.check_in_at:
+            completed_at = order.check_in_at + timedelta(minutes=1)
+
     # 订单完成时，仍未操作返还的出发船只一并标记返还（释放库存并记录返还时间）
     outstanding = list(
         db.scalars(
@@ -965,10 +974,10 @@ def complete_order(
     )
     for dispatch in outstanding:
         dispatch.returned = True
-        dispatch.returned_at = now
+        dispatch.returned_at = completed_at
         dispatch.returned_by_user_id = user.id
 
-    order.complete_at = now
+    order.complete_at = completed_at
     order.complete_by_user_id = user.id
     order.status = "completed"
     order.updated_by_user_id = user.id
