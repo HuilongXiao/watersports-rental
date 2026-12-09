@@ -25,7 +25,7 @@ export default function AppLayout() {
   const navigate = useNavigate()
   const location = useLocation()
   const { isMobile } = useLayoutMode()
-  const { message } = App.useApp()
+  const { message, notification } = App.useApp()
   const [pwdOpen, setPwdOpen] = useState(false)
   const [pwdLoading, setPwdLoading] = useState(false)
   const [oldPwd, setOldPwd] = useState('')
@@ -37,6 +37,38 @@ export default function AppLayout() {
   const [ordersRefreshKey, setOrdersRefreshKey] = useState(0)
   // 桌面侧栏「创建订单」气泡
   const [quickCreateOpen, setQuickCreateOpen] = useState(false)
+
+  // 一次性数据维护结果提示：修正历史订单完成时间后只提示一次
+  useEffect(() => {
+    let cancelled = false
+    api
+      .get<{
+        executed: boolean
+        affected_orders?: number
+        affected_dispatches?: number
+        acknowledged?: boolean
+      }>('/api/maintenance/complete-at-fix')
+      .then((status) => {
+        if (cancelled || !status.executed || status.acknowledged) return
+        const orders = status.affected_orders ?? 0
+        if (orders <= 0) return
+        notification.info({
+          key: 'complete-at-fix',
+          message: '数据维护已完成',
+          description: `系统已自动修正 ${orders} 个历史订单的完成时间，并同步 ${
+            status.affected_dispatches ?? 0
+          } 条船只返还记录。该提示仅显示一次。`,
+          duration: 0,
+          onClose: () => {
+            api.post('/api/maintenance/complete-at-fix/ack').catch(() => {})
+          },
+        })
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [notification])
 
   // 气泡内可能打开 Select / 日期 / 弹窗（都渲染在 body 上的独立浮层），
   // 点击这些浮层时不应把创建订单气泡一起关掉
