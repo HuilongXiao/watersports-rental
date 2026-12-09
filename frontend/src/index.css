@@ -26,6 +26,12 @@ body {
   height: 100dvh;
 }
 
+/* 订单表单开始日期：使用 DatePicker 后保持与左右加减按钮一致的居中加粗显示 */
+.order-form-date-picker .ant-picker-input > input {
+  text-align: center;
+  font-weight: 600;
+}
+
 /* iOS auto-zooms on focus when form controls use a font size below 16px.
    Force 16px on touch devices so focusing an input never zooms the page. */
 @media (pointer: coarse) {

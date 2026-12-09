@@ -3,9 +3,9 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   App,
   Button,
-  Calendar,
   Card,
   Checkbox,
+  DatePicker,
   Divider,
   Form,
   InputNumber,
@@ -130,8 +130,6 @@ export default function OrderForm({
   const pmTouched = useRef(false)
   // http 局域网环境无法直接读取剪贴板时，用弹窗捕获用户手动粘贴的内容（仅手机版昵称输入框使用）
   const [pasteFallbackOpen, setPasteFallbackOpen] = useState(false)
-  // 开始日期日历弹窗
-  const [datePickerOpen, setDatePickerOpen] = useState(false)
   const peopleTouched = useRef(false)
 
   // 进入订单创建/编辑页时滚动到顶部，避免停留在上次编辑的底部位置
@@ -1395,33 +1393,21 @@ export default function OrderForm({
               >
                 −
               </Button>
-              <Popover
-                content={
-                  <Calendar
-                    value={startAt}
-                    onSelect={(date) => {
-                      setStartAt(
-                        startAt.year(date.year()).month(date.month()).date(date.date())
-                      )
-                      setDatePickerOpen(false)
-                    }}
-                    fullscreen={false}
-                    // 固定为紧凑日历的最小可用宽度，避免浮层随内容撑满屏幕
-                    style={{ width: 280 }}
-                  />
-                }
-                trigger="click"
-                open={datePickerOpen}
-                onOpenChange={setDatePickerOpen}
-                placement="bottom"
-                // 去掉浮层内边距并锁定宽度，日历只占最小需求宽度
-                overlayInnerStyle={{ padding: 0 }}
-                overlayStyle={{ width: 280, maxWidth: 'calc(100vw - 16px)' }}
-              >
-                <div style={{ ...stepperDisplay, cursor: 'pointer' }}>
-                  {startAt.format(isMobile ? 'YY-MM-DD' : 'YYYY-MM-DD')}
-                </div>
-              </Popover>
+              <DatePicker
+                className="order-form-date-picker"
+                value={startAt}
+                onChange={(v) => {
+                  if (!v) return
+                  setStartAt(startAt.year(v.year()).month(v.month()).date(v.date()))
+                }}
+                allowClear={false}
+                disabled={isInProgress}
+                // 日期显示：手机版两位数年份，桌面版完整年份
+                format={isMobile ? 'YY-MM-DD' : 'YYYY-MM-DD'}
+                // 手机版：只弹出日历，不唤起系统键盘
+                inputReadOnly={isMobile}
+                style={{ flex: 1, minWidth: 0 }}
+              />
               <Button style={{ width: isMobile ? 28 : 40 }} disabled={isInProgress} onClick={() => setStartAt(startAt.add(1, 'day'))}>
                 +
               </Button>
@@ -1432,7 +1418,11 @@ export default function OrderForm({
               <Button style={{ width: isMobile ? 28 : 40 }} disabled={isInProgress} onClick={decTime}>
                 −
               </Button>
-              <Popover content={timeGridContent} trigger="click" placement="bottom">
+              <Popover
+                content={timeGridContent}
+                trigger="click"
+                placement="bottom"
+              >
                 <div style={{ ...stepperDisplay, cursor: 'pointer' }}>{startAt.format('HH:mm')}</div>
               </Popover>
               <Button style={{ width: isMobile ? 28 : 40 }} disabled={isInProgress} onClick={incTime}>
