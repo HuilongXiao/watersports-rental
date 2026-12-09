@@ -26,10 +26,12 @@ body {
   height: 100dvh;
 }
 
-/* 订单表单开始日期：使用 DatePicker 后保持与左右加减按钮一致的居中加粗显示 */
+/* 订单表单开始日期：使用 DatePicker 后保持与左右加减按钮一致的居中加粗显示；
+   字号固定 14px，与同行的开始时间/成人/儿童显示一致（只读输入框不会触发 iOS 缩放） */
 .order-form-date-picker .ant-picker-input > input {
   text-align: center;
   font-weight: 600;
+  font-size: 14px !important;
 }
 
 /* iOS auto-zooms on focus when form controls use a font size below 16px.
