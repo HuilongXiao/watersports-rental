@@ -15,7 +15,6 @@ from app.api.auth import router as auth_router
 from app.api.auto_exports import router as auto_exports_router
 from app.api.backups import router as backups_router
 from app.api.ip_blocks import router as ip_blocks_router
-from app.api.maintenance import router as maintenance_router
 from app.api.boats import router as boats_router
 from app.api.catalog import router as catalog_router
 from app.api.customers import router as customers_router
@@ -50,10 +49,6 @@ async def lifespan(_: FastAPI):
         )
     initialize_database()
     seed_system_data()
-    # 一次性维护：修正历史订单异常的完成时间（执行成功后写入标记，重启不重复执行）
-    from app.services.complete_at_fix import run_complete_at_fix
-
-    run_complete_at_fix()
     from app.services.scheduler import start_scheduler, stop_scheduler
 
     start_scheduler()
@@ -155,7 +150,6 @@ app.include_router(users_router)
 app.include_router(reports_router)
 app.include_router(backups_router)
 app.include_router(ip_blocks_router)
-app.include_router(maintenance_router)
 app.include_router(auto_exports_router)
 app.include_router(weather_router)
 
