@@ -394,7 +394,11 @@ export default function AppLayout() {
                     embedded
                     onDone={(order) => {
                       setQuickCreateOpen(false)
-                      if (order) setOrdersRefreshKey((k) => k + 1)
+                      if (order) {
+                        setOrdersRefreshKey((k) => k + 1)
+                        // 桌面端快捷创建完成后直接进入新订单详情页
+                        navigate(`/orders/${order.id}`)
+                      }
                     }}
                   />
                 </div>
