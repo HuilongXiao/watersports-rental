@@ -1388,7 +1388,10 @@ export default function OrderForm({
           style={{
             display: 'grid',
             gridTemplateColumns:
-              embedded || isMobile ? 'repeat(2, minmax(0, 1fr))' : 'repeat(4, minmax(0, 1fr))',
+              embedded || isMobile
+                ? 'repeat(2, minmax(0, 1fr))'
+                : // 开始日期需要显示完整年份，列宽略宽于其余三列
+                  '1.2fr repeat(3, minmax(0, 1fr))',
             columnGap: 12,
           }}
         >
@@ -1410,9 +1413,10 @@ export default function OrderForm({
                 }}
                 allowClear={false}
                 disabled={isInProgress}
-                // 手机版只显示月-日并隐藏日历图标（点击日期区域仍会打开日历）；桌面版显示完整年份
+                // 手机版只显示月-日；桌面版显示完整年份
                 format={isMobile ? 'MM-DD' : 'YYYY-MM-DD'}
-                suffixIcon={isMobile ? null : undefined}
+                // 隐藏日历图标，为完整日期留出空间；点击整个日期区域仍会打开日历
+                suffixIcon={null}
                 // 手机版：只弹出日历，不唤起系统键盘
                 inputReadOnly={isMobile}
                 style={{ flex: 1, minWidth: 0, height: 32 }}
