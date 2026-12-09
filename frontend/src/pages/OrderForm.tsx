@@ -131,6 +131,8 @@ export default function OrderForm({
   // http 局域网环境无法直接读取剪贴板时，用弹窗捕获用户手动粘贴的内容（仅手机版昵称输入框使用）
   const [pasteFallbackOpen, setPasteFallbackOpen] = useState(false)
   const peopleTouched = useRef(false)
+  // 开始时间选择器浮层开关：选中某个时间后自动关闭
+  const [timePickerOpen, setTimePickerOpen] = useState(false)
 
   // 进入订单创建/编辑页时滚动到顶部，避免停留在上次编辑的底部位置
   useEffect(() => {
@@ -1131,6 +1133,8 @@ export default function OrderForm({
               style={{ padding: '4px 0', fontSize: 12 }}
               onClick={() => {
                 setStartAt(slotTime)
+                // 选中时间后立即收起时间选择器
+                setTimePickerOpen(false)
               }}
             >
               {slot}
@@ -1422,6 +1426,8 @@ export default function OrderForm({
                 content={timeGridContent}
                 trigger="click"
                 placement="bottom"
+                open={timePickerOpen}
+                onOpenChange={setTimePickerOpen}
               >
                 <div style={{ ...stepperDisplay, cursor: 'pointer' }}>{startAt.format('HH:mm')}</div>
               </Popover>
