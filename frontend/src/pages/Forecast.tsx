@@ -43,8 +43,8 @@ export default function Forecast() {
             value={date}
             onChange={(v) => v && setDate(v)}
             allowClear={false}
-            // 全局统一：日期选择器显示两位数年份（26-12-08）
-            format="YY-MM-DD"
+            // 日期显示：手机版两位数年份，桌面版完整年份
+            format={isMobile ? 'YY-MM-DD' : 'YYYY-MM-DD'}
             // 手机版：只弹出日历，不唤起系统键盘
             inputReadOnly={isMobile}
             style={{ width: 150 }}

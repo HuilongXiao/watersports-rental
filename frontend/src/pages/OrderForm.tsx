@@ -1419,7 +1419,7 @@ export default function OrderForm({
                 overlayStyle={{ width: 280, maxWidth: 'calc(100vw - 16px)' }}
               >
                 <div style={{ ...stepperDisplay, cursor: 'pointer' }}>
-                  {startAt.format('YY-MM-DD')}
+                  {startAt.format(isMobile ? 'YY-MM-DD' : 'YYYY-MM-DD')}
                 </div>
               </Popover>
               <Button style={{ width: isMobile ? 28 : 40 }} disabled={isInProgress} onClick={() => setStartAt(startAt.add(1, 'day'))}>

@@ -256,12 +256,12 @@ export default function DailySummary({
               value={date}
               onChange={(v) => v && setDate(v)}
               allowClear={false}
-              // 全局统一：日期选择器显示两位数年份（26-12-08）
-              format="YY-MM-DD"
+              // 日期显示：手机版两位数年份（26-12-09），桌面版完整年份（2026-12-09）
+              format={isMobile ? 'YY-MM-DD' : 'YYYY-MM-DD'}
               // 手机版：输入框只读，点击仅弹出日历，避免弹出系统键盘
               inputReadOnly={isMobile}
-              // 宽度仅够容纳 26-12-08 + 日历图标；iOS Safari 字体更宽，手机端加宽避免末位日期被裁切
-              style={{ width: isMobile ? 124 : 112, flexShrink: 0 }}
+              // 宽度仅够容纳日期 + 日历图标；iOS Safari 字体更宽，手机端加宽避免末位日期被裁切
+              style={{ width: isMobile ? 124 : 122, flexShrink: 0 }}
             />
             <Button
               icon={<RightOutlined />}
