@@ -57,6 +57,7 @@ _ADDITIVE_COLUMNS = [
     ("orders", "invoice_tax_item_id", "VARCHAR(36)"),
     ("orders", "invoice_tax_rate_bp", "INTEGER"),
     ("orders", "auto_complete_disabled", "BOOLEAN NOT NULL DEFAULT 0"),
+    ("settings", "default_order_duration_minutes", "INTEGER NOT NULL DEFAULT 120"),
 ]
 
 # 订单层面的「归还」统一改名「完成」；船只调配（boat_dispatches）仍保留 return 命名。

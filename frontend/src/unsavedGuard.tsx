@@ -11,10 +11,12 @@ export interface UnsavedGuard {
 
 /**
  * 弹出「是否保存」提示框。
+ * highlights：未保存的设置项名称列表，用于在弹窗内明确指出哪些内容未保存。
  * 返回值：true 表示可以继续离开（已保存或选择不保存），false 表示留在当前页。
  */
 export function confirmUnsavedChanges(
   save: () => Promise<boolean> | boolean,
+  highlights?: string[],
 ): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
     let done = false
@@ -27,7 +29,20 @@ export function confirmUnsavedChanges(
     }
     inst = Modal.confirm({
       title: '有未保存的设置',
-      content: '当前修改尚未保存，是否保存后继续？',
+      content:
+        highlights && highlights.length > 0 ? (
+          <div>
+            <div>当前修改尚未保存，是否保存后继续？</div>
+            <div style={{ marginTop: 8, color: '#666' }}>未保存的设置项：</div>
+            <ul style={{ margin: '4px 0 0', paddingLeft: 20 }}>
+              {highlights.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          '当前修改尚未保存，是否保存后继续？'
+        ),
       footer: (
         <Space style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
           <Button onClick={() => finish(false)}>取消</Button>

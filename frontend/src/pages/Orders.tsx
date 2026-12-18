@@ -9,6 +9,7 @@ import { api } from '../api'
 import { useAuth } from '../auth'
 import { typeColorHex, saveOrdersSnapshot, readOrdersSnapshot, type OrdersSnapshot } from '../utils'
 import { useLayoutMode } from '../layoutMode'
+import { useSettings } from '../contexts/SettingsContext'
 import WeeklyForecast from '../components/WeeklyForecast'
 import OrderDetail from './OrderDetail'
 import type { Customer, Order, OrderStatus } from '../types'
@@ -123,6 +124,7 @@ export default function Orders() {
   const { message } = App.useApp()
   const { user } = useAuth()
   const { isMobile, isDesktop } = useLayoutMode()
+  const { settings } = useSettings()
   const canCreateOrder = Boolean(user?.permissions.create_order)
   const canAddCustomer = canCreateOrder || Boolean(user?.permissions.edit_order)
   // 电脑版：点击左/右栏任意订单行，不再跳转详情，而是在对侧栏位浮出订单详情气泡
@@ -846,7 +848,15 @@ export default function Orders() {
           record.auto_complete_disabled &&
           record.check_in_at !== null &&
           dayjs().diff(dayjs(record.check_in_at), 'minute', true) > 120
-        const timeStyle = isLate || overdueCancelled ? { color: '#cf1322' } : undefined
+        // 进行中：关闭自动完成时，签到后使用时长超过默认订单时长 → 签到时间标红
+        const overdueDefaultDuration =
+          paneStatus === 'in_progress' &&
+          !settings.auto_complete_enabled &&
+          record.check_in_at !== null &&
+          dayjs().diff(dayjs(record.check_in_at), 'minute', true) >
+            settings.default_order_duration_minutes
+        const timeStyle =
+          isLate || overdueCancelled || overdueDefaultDuration ? { color: '#cf1322' } : undefined
 
         // --- 桌面端 ---
         if (!isMobile) {

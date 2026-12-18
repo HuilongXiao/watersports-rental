@@ -18,6 +18,7 @@ const CACHE_TTL_MS = 5 * 60 * 1000 // 5 分钟缓存失效
 const DEFAULT_SETTINGS: AppSettings = {
   auto_complete_after_minutes: 120,
   auto_complete_enabled: true,
+  default_order_duration_minutes: 120,
   fast_customer_mode: false,
   boat_numbering_enabled: false,
   shop_latitude: null,

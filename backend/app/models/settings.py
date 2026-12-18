@@ -43,6 +43,10 @@ class Setting(Base):
     auto_complete_enabled: Mapped[bool] = mapped_column(
         Boolean, default=True, nullable=False
     )
+    # 默认订单时长（分钟）：自动完成关闭时，签到超过该时长视为超时，列表中标红提示
+    default_order_duration_minutes: Mapped[int] = mapped_column(
+        Integer, default=DEFAULT_AUTO_COMPLETE_MINUTES, nullable=False
+    )
     # 店铺坐标：用于顶部天气信息（每个 Group 独立）
     shop_latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     shop_longitude: Mapped[float | None] = mapped_column(Float, nullable=True)

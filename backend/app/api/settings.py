@@ -16,6 +16,8 @@ router = APIRouter(prefix="/api/settings", tags=["settings"])
 class SettingsInput(BaseModel):
     auto_complete_after_minutes: int = Field(ge=1)
     auto_complete_enabled: bool = True
+    # 默认订单时长（分钟）：自动完成关闭时，签到超过该时长即视为超时
+    default_order_duration_minutes: int = Field(default=120, ge=1)
     fast_customer_mode: bool = False
     boat_numbering_enabled: bool = False
     # 店铺坐标（每个 Group 独立），用于顶部天气信息；未填写为 None
@@ -55,6 +57,7 @@ def get_settings(
     result = {
         "auto_complete_after_minutes": setting.auto_complete_after_minutes,
         "auto_complete_enabled": setting.auto_complete_enabled,
+        "default_order_duration_minutes": setting.default_order_duration_minutes,
         "fast_customer_mode": setting.fast_customer_mode,
         "boat_numbering_enabled": setting.boat_numbering_enabled,
         "shop_latitude": setting.shop_latitude,
@@ -99,6 +102,7 @@ def update_settings(
             fast_customer_mode=payload.fast_customer_mode,
             boat_numbering_enabled=payload.boat_numbering_enabled,
             auto_complete_enabled=payload.auto_complete_enabled,
+            default_order_duration_minutes=payload.default_order_duration_minutes,
             shop_latitude=payload.shop_latitude,
             shop_longitude=payload.shop_longitude,
             shop_name=payload.shop_name,
@@ -110,6 +114,7 @@ def update_settings(
     return {
         "auto_complete_after_minutes": setting.auto_complete_after_minutes,
         "auto_complete_enabled": setting.auto_complete_enabled,
+        "default_order_duration_minutes": setting.default_order_duration_minutes,
         "fast_customer_mode": setting.fast_customer_mode,
         "boat_numbering_enabled": setting.boat_numbering_enabled,
         "shop_latitude": setting.shop_latitude,

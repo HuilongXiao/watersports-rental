@@ -57,7 +57,7 @@ import Groups from './Groups'
 import IpBlocks from './IpBlocks'
 
 // 系统版本与发布日期：随版本发布手动同步（与 CHANGELOG 的版本标题对应）
-const APP_VERSION = '1.2.14'
+const APP_VERSION = '1.2.15'
 const APP_RELEASE_DATE = '2026-12-09'
 
 interface SettingsTabDef {
@@ -1688,6 +1688,8 @@ function StoreTab({
 }) {
   const [settings, setSettings] = useState<AppSettings | null>(null)
   const [minutes, setMinutes] = useState(120)
+  // 默认订单时长（分钟）：自动完成关闭时用于判断订单超时
+  const [defaultMinutes, setDefaultMinutes] = useState(120)
   const [autoReturnOn, setAutoReturnOn] = useState(true)
   const [boatNumbering, setBoatNumbering] = useState(false)
   // 店铺坐标：经度 / 纬度，均未填写时为 null
@@ -1710,6 +1712,7 @@ function StoreTab({
       .then((data) => {
         setSettings(data)
         setMinutes(data.auto_complete_after_minutes)
+        setDefaultMinutes(data.default_order_duration_minutes ?? 120)
         setAutoReturnOn(data.auto_complete_enabled)
         setBoatNumbering(data.boat_numbering_enabled)
         setLatitude(data.shop_latitude)
@@ -1760,6 +1763,7 @@ function StoreTab({
       const result = await api.put<AppSettings>('/api/settings', {
         auto_complete_after_minutes: minutes,
         auto_complete_enabled: autoReturnOn,
+        default_order_duration_minutes: defaultMinutes,
         fast_customer_mode: settings?.fast_customer_mode ?? false,
         boat_numbering_enabled: boatNumbering,
         shop_latitude: latitude,
@@ -1795,6 +1799,7 @@ function StoreTab({
   const dirty = Boolean(settings) && (
     minutes !== settings!.auto_complete_after_minutes ||
     autoReturnOn !== settings!.auto_complete_enabled ||
+    defaultMinutes !== settings!.default_order_duration_minutes ||
     boatNumbering !== settings!.boat_numbering_enabled ||
     latitude !== settings!.shop_latitude ||
     longitude !== settings!.shop_longitude ||
@@ -1802,6 +1807,22 @@ function StoreTab({
     shopPhone !== (settings!.shop_phone ?? '') ||
     shopAddress !== (settings!.shop_address ?? '')
   )
+  // 逐项比对，列出未保存的设置项名称（离开时在提示弹窗中明确告知）
+  const changedFields: string[] = []
+  if (settings) {
+    if (defaultMinutes !== settings.default_order_duration_minutes) changedFields.push('默认订单时长')
+    if (autoReturnOn !== settings.auto_complete_enabled) changedFields.push('自动完成')
+    if (minutes !== settings.auto_complete_after_minutes) changedFields.push('自动完成时限')
+    if (boatNumbering !== settings.boat_numbering_enabled) changedFields.push('船只编号')
+    if (shopName !== (settings.shop_name ?? '')) changedFields.push('店铺名称')
+    if (shopPhone !== (settings.shop_phone ?? '')) changedFields.push('联系电话')
+    if (shopAddress !== (settings.shop_address ?? '')) changedFields.push('店铺地址')
+    if (latitude !== settings.shop_latitude || longitude !== settings.shop_longitude) {
+      changedFields.push('店铺坐标')
+    }
+  }
+  const changedFieldsRef = useRef(changedFields)
+  changedFieldsRef.current = changedFields
   useBeforeUnloadWarning(dirty)
   useEffect(() => {
     if (!guardKey || !onDirtyChange) return
@@ -1817,7 +1838,9 @@ function StoreTab({
     registerGuard(guardKey, {
       isDirty: () => dirtyRef.current,
       confirmLeave: async () =>
-        dirtyRef.current ? confirmUnsavedChanges(() => saveRef.current()) : true,
+        dirtyRef.current
+          ? confirmUnsavedChanges(() => saveRef.current(), changedFieldsRef.current)
+          : true,
     })
     return () => registerGuard(guardKey, null)
   }, [guardKey, registerGuard])
@@ -1826,6 +1849,23 @@ function StoreTab({
   return (
     <Card title="店铺设置" style={{ maxWidth: 760 }}>
       <div style={{ maxWidth: 680 }}>
+        {/* 默认订单时长：自动完成关闭时，超过该时长的订单在「进行中」列表标红 */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <strong>默认订单时长</strong>
+          <InputNumber
+            min={1}
+            max={9999}
+            inputMode="tel"
+            value={defaultMinutes}
+            onChange={(value) => setDefaultMinutes(value ?? 120)}
+            addonAfter="分钟"
+            style={{ width: 116 }}
+          />
+        </div>
+        <div style={{ color: '#888', fontSize: 12, marginTop: 4 }}>
+          关闭自动完成时，签到后使用时长超过该值的订单，会在「进行中」列表中将签到时间标红。
+        </div>
+        <Divider style={{ borderColor: '#d9d9d9', margin: '16px 0' }} />
         {/* 自动完成：名称与开关同一行，第二行为时限 */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <strong>自动完成</strong>

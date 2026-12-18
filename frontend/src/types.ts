@@ -302,6 +302,8 @@ export interface PaymentMethod {
 export interface AppSettings {
   auto_complete_after_minutes: number
   auto_complete_enabled: boolean
+  /** 默认订单时长（分钟）：自动完成关闭时用于判断订单是否超时 */
+  default_order_duration_minutes: number
   fast_customer_mode: boolean
   boat_numbering_enabled: boolean
   shop_latitude: number | null
