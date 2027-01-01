@@ -37,3 +37,6 @@ dist/
 
 # Temp files
 cookies.txt
+
+# Graphify knowledge graph output
+graphify-out/
