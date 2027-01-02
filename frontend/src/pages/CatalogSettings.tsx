@@ -1950,6 +1950,7 @@ function StoreTab({
             min={-180}
             max={180}
             step={0.01}
+            inputMode="decimal"
             value={longitude}
             onChange={(value) => setLongitude(value)}
             addonBefore="经度"
@@ -1960,6 +1961,7 @@ function StoreTab({
             min={-90}
             max={90}
             step={0.01}
+            inputMode="decimal"
             value={latitude}
             onChange={(value) => setLatitude(value)}
             addonBefore="纬度"

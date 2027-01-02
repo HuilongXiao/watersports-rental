@@ -138,9 +138,12 @@ def test_in_progress_checkin_snapping_first_half(logged_in_client):
     row = _row(f, spec["id"])
     # 订单开始 15:00、结束 18:00 → 区间 15:00–18:00 共 7 格
     assert len(row["occupied"]) == 7
-    # 14:14 签到（前半小时前半段）占 14:00 起 4 格，其中 14:00/14:30 在显示区间之前被裁剪
-    assert row["occupied"][0:2] == [1, 1]
-    assert row["occupied"][2] == 0
+    # 当前规则：进行中订单的占用区间 = 签到时间 → 签到 + 2 小时（真实起止时间
+    # 参与逐格峰值计算，不再按半小时取整的前/后半段固定 4/5 格）。
+    # 14:14 签到 → 占用 14:14–16:14，与显示区间首格 15:00 相交后剩
+    # 15:00 / 15:30 / 16:00 三格，16:30 起不再占用。
+    assert row["occupied"][0:3] == [1, 1, 1]
+    assert row["occupied"][3] == 0
 
 
 def test_in_progress_checkin_snapping_second_half(logged_in_client):

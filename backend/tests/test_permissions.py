@@ -62,6 +62,8 @@ def test_me_returns_role_and_permissions(logged_in_client):
         "export_report": True,
         "manage_users": True,
         "view_revenue": True,
+        "manage_payment_methods": True,
+        "boat_dispatch": True,
     }
 
 
@@ -69,8 +71,10 @@ def test_user_without_create_order_cannot_create_order(logged_in_client):
     client = logged_in_client
     spec = _spec(client, 2)
     _create_user(client, username="staff1")  # no permissions
+    # 客户创建也需要 create_order/edit_order 权限，数据准备用 superuser 完成
+    payload = _order_payload(client, spec["id"])
     _login(client, "staff1")
-    resp = client.post("/api/orders", json=_order_payload(client, spec["id"]))
+    resp = client.post("/api/orders", json=payload)
     assert resp.status_code == 403
 
 

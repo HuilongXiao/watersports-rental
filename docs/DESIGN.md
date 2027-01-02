@@ -34,9 +34,11 @@
 |---|---|---|
 | 预订 | green | `#1f7a5c`（由 colorSuccess 派生） |
 | 进行中 | orange | `#c96f4a`（由 colorWarning 派生） |
-| 已完成 | blue | 走 colorInfo，即 `#2f6474`（映射推定，实测待确认） |
-| 已取消 | default | AntD 默认灰（精确 hex 待确认） |
+| 已完成 | blue | 文字 `#0958d9`（blue-7）、底色 `#e6f4ff`（blue-1）、边框 `#91caff`（blue-3）；AntD 预设 `blue` 标签，不跟随主题色 |
+| 已取消 | default | 文字 `#16262e`（colorText）、边框 `#d3dde0`（colorBorder）、底色 colorFillQuaternary（半透明黑叠白底，视觉约 `#f5f5f5`），走主题 token |
 | 爽约 | red | `#b93c2f`（由 colorError 派生） |
+
+> 状态标签用的是 AntD 预设色（绿/橙/蓝/红），与品牌主色 `#2f6474` 不是同一体系，属既有现状，暂不调整。
 
 ## 3. 字体
 
@@ -44,7 +46,7 @@
 - 基准字号：14px（token fontSize）
 - 字号阶梯：卡片标题 15px；页面/侧栏标题 16px（fontWeight 700，letter-spacing .02em）；统计数字 26px；统计标题 12px；底部 Tab 文字 12px、图标 19px
 - 字重：正文 500，表单标签 600，卡片标题与表格表头 700，按钮与 Tag 600
-- 行高：代码未显式声明，沿用 AntD 默认 —— 待确认
+- 行高：1.5715（AntD 默认，未自定义；14px 字号对应约 22px，代码中无任何 line-height 声明）
 - 数字统一 `font-variant-numeric: tabular-nums`（表格、统计、Descriptions）
 
 ## 4. 间距与形状
@@ -53,7 +55,7 @@
 - 阴影：卡片 `0 6px 16px rgba(47,100,116,.05)`；主按钮 `0 3px 10px rgba(47,100,116,.18)`；悬浮返回按钮 `0 2px 8px rgba(0,0,0,.15)`
 - 分隔线：顶栏下边与侧栏右边 `#d3dde0`，卡片头下边 `#e4ecee`
 - 布局尺寸：桌面侧栏 200（AntD 默认），侧栏标题块高 56、外边距 12；顶栏高 64；桌面内容区 margin 16；手机版卡片内边距 16
-- 间距阶梯：仅用 AntD 默认 4 / 8 / 12 / 16，未建立自定义阶梯 —— 待确认是否统一
+- 间距阶梯：沿用 AntD 默认 4 / 8 / 12 / 16 / 24，不自建间距阶梯
 
 ## 5. 组件规范
 

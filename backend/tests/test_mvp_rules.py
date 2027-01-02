@@ -95,7 +95,9 @@ def test_past_order_check_in_and_return_rejected(logged_in_client):
     order_id = _create_order(client, spec["id"], adults=2, start_at=yesterday).json()["id"]
 
     assert client.post(f"/api/orders/{order_id}/check-in").status_code == 409
-    assert client.post(f"/api/orders/{order_id}/complete").status_code == 409
+    # 完成订单只要求完成日期不早于订单日期（order_service.complete_order），
+    # 不要求签到、也没有最短等待时间 → 过去的订单可直接完成
+    assert client.post(f"/api/orders/{order_id}/complete").status_code == 200
 
 
 def test_check_in_before_start_time_rejected(logged_in_client):
@@ -138,12 +140,14 @@ def test_direct_return_without_checkin_completes_order(logged_in_client):
     assert after == before
 
 
-def test_direct_return_requires_one_minute_after_start(logged_in_client):
+def test_direct_return_allowed_without_minimum_wait(logged_in_client):
+    # 当前规则：完成订单不要求开始后至少 1 分钟，也不要求签到，
+    # 只要求完成日期不早于订单日期 → 开始时间在未来的当天订单可直接完成。
     client = logged_in_client
     spec = _spec(client, 2)
     soon = _now_local().replace(microsecond=0) + timedelta(minutes=10)
     order_id = _create_order(client, spec["id"], adults=2, start_at=soon).json()["id"]
-    assert client.post(f"/api/orders/{order_id}/complete").status_code == 409
+    assert client.post(f"/api/orders/{order_id}/complete").status_code == 200
 
 
 def test_return_after_checkin_must_be_later_than_checkin(logged_in_client):

@@ -1057,6 +1057,7 @@ export default function OrderForm({
         return (
           <InputNumber
             min={1}
+            inputMode="tel"
             value={record.quantity}
             disabled={disabled}
             style={{ width: 60 }}
@@ -1268,6 +1269,7 @@ export default function OrderForm({
                   />
                   <Input
                     placeholder="手机号"
+                    inputMode="tel"
                     value={customerPhone}
                     onChange={(e) => setCustomerPhone(e.target.value)}
                     readOnly={lockCustomerPhone}

@@ -66,19 +66,20 @@ def test_superuser_can_delete_order_and_customer(logged_in_client):
     client = logged_in_client
     order_id, customer_id = _create_order(client)
 
-    # 有关联订单时客户不可删除
+    # 客户删除已是软删除（停用）：有关联订单也可停用，不再返回 409
     resp = client.delete(f"/api/customers/{customer_id}")
-    assert resp.status_code == 409
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == {"deactivated": True}
 
     # 删除订单后再 GET 为 404（订单项目/支付记录级联清除）
     resp = client.delete(f"/api/orders/{order_id}")
     assert resp.status_code == 200, resp.text
     assert client.get(f"/api/orders/{order_id}").status_code == 404
 
-    # 订单删除后客户可删除
+    # 订单删除后客户仍可停用；软删除只置 is_active，资料与历史保留
     resp = client.delete(f"/api/customers/{customer_id}")
     assert resp.status_code == 200, resp.text
-    assert client.get(f"/api/customers/{customer_id}").status_code == 404
+    assert client.get(f"/api/customers/{customer_id}").json()["is_active"] is False
 
 
 def test_customer_without_orders_can_be_deleted(logged_in_client):
@@ -86,7 +87,10 @@ def test_customer_without_orders_can_be_deleted(logged_in_client):
     customer_id = _create_customer(client)
     resp = client.delete(f"/api/customers/{customer_id}")
     assert resp.status_code == 200, resp.text
-    assert client.get(f"/api/customers/{customer_id}").status_code == 404
+    # 软删除（停用）：记录保留，GET 仍 200，但返回体 is_active 为 False
+    profile = client.get(f"/api/customers/{customer_id}")
+    assert profile.status_code == 200, profile.text
+    assert profile.json()["is_active"] is False
 
 
 def test_system_customer_cannot_be_deleted(logged_in_client):

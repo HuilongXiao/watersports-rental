@@ -1384,6 +1384,7 @@ export default function OrderDetail({
               <InputNumber
                 min={2}
                 precision={0}
+                inputMode="tel"
                 value={splitCount}
                 onChange={(value) => setSplitCount(typeof value === 'number' ? value : 2)}
                 style={{ width: '100%' }}
@@ -1425,6 +1426,7 @@ export default function OrderDetail({
                   }
                   min={0.01}
                   precision={2}
+                  inputMode="decimal"
                   addonBefore="¥"
                   style={{ flex: 1 }}
                   placeholder={`第 ${index + 1} 行金额`}
